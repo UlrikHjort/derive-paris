@@ -224,12 +224,17 @@ begin
          Walk_Yaw := Float'Value (S (P2 + 1 .. S'Last - 1)) * Ada.Numerics.Pi / 180.0;
       end;
    end if;
-   --  PARIS_MENU=1|racing|tracks: the games menu open (testing)
+   --  PARIS_MENU=1|racing|tracks|rounds: the games menu open (testing)
    if Ready and then Frame_Number = 20 and then Env ("PARIS_MENU") /= ""
      and then Env ("PARIS_MENU") /= "settings"
    then
       Set_Key (16#FFBF#, True);
-      if Env ("PARIS_MENU") /= "1" then
+      if Env ("PARIS_MENU") = "rounds" then
+         for I in 1 .. 3 loop
+            Set_Key (16#FF54#, True);   --  down to the morning round
+         end loop;
+         Set_Key (16#FF0D#, True);
+      elsif Env ("PARIS_MENU") /= "1" then
          Set_Key (16#FF0D#, True);   --  Street racing
       end if;
       if Env ("PARIS_MENU") = "tracks" then

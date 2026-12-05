@@ -24,6 +24,7 @@ package Rounds is
    function Count return Natural;
    function Name (I : Positive) return String;
    function Best (I : Positive) return Float;   --  euros in tips, 0: none yet
+   function Presents (I : Positive) return Boolean;   --  a toy shop: Christmas Eve
 
    procedure Start (I : Positive; Player : out Car.State; Hour : in out Float);
    --  On the scooter at the bakery's door, a little before sunrise

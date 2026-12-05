@@ -29,16 +29,19 @@ package body Rounds is
    Gen : Ada.Numerics.Float_Random.Generator;
    function Rnd return Float is (Ada.Numerics.Float_Random.Random (Gen));
 
+   --  (in December the toy shops too: Christmas Eve, presents round the
+   --  families before midnight; Presents marks them)
    type Bakery is record
       Name : Unbounded_String;
       X, Z : Float := 0.0;
       Best : Float := 0.0;
+      Presents : Boolean := False;
    end record;
    package Bakery_Vectors is new Ada.Containers.Vectors (Positive, Bakery);
    Bakeries : Bakery_Vectors.Vector;
 
    --  The customers of the morning
-   type Customer_Kind is (Cafe, Hotel, Restaurant, School);
+   type Customer_Kind is (Cafe, Hotel, Restaurant, School, Family);
    type Customer is record
       Kind      : Customer_Kind := Cafe;
       Name      : Unbounded_String;
@@ -67,7 +70,19 @@ package body Rounds is
                               +"Hôtel des Voyageurs"),
       Restaurant => new Name_List'(+"Chez Marcel", +"Chez Paulette", +"Le Bouchon", +"La Table d'Hélène",
                                    +"Le Vieux Comptoir"),
-      School => new Name_List'(+"École maternelle (the canteen)", +"Crèche des Lutins"));
+      School => new Name_List'(+"École maternelle (the canteen)", +"Crèche des Lutins"),
+      Family => new Name_List'(+"Famille Martin", +"Famille Dubois", +"Les Moreau", +"Mme Lefèvre",
+                               +"Famille Garnier", +"Les Rousseau", +"M. et Mme Petit", +"Famille Bonnet"));
+
+   --  The toy shops of Christmas Eve (made up, in real streets)
+   type Shop_Place is record
+      Lat, Lon : Long_Float;
+      Name     : Unbounded_String;
+   end record;
+   Toy_Shops : constant array (1 .. 3) of Shop_Place :=
+     ((48.852700, 2.334300, +"Au Petit Lutin (rue de Mézières)"),
+      (48.858900, 2.355500, +"Le Grenier à Jouets (rue de Rivoli)"),
+      (48.884400, 2.338600, +"La Hotte de Montmartre (rue Lepic)"));
 
    Current   : Phase_Kind := Off;
    Which     : Natural := 0;
@@ -99,7 +114,12 @@ package body Rounds is
    function Count return Natural is (Natural (Bakeries.Length));
    function Name (I : Positive) return String is (To_String (Bakeries (I).Name));
    function Best (I : Positive) return Float is (Bakeries (I).Best);
+   function Presents (I : Positive) return Boolean is (Bakeries (I).Presents);
    function Phase return Phase_Kind is (Current);
+   function Gifts return Boolean is (Which /= 0 and then Bakeries (Which).Presents);   --  this round: presents
+   function Thing (N : Natural) return String is
+     (if Gifts then (if N = 1 then "present" else "presents")
+      else (if N = 1 then "baguette" else "baguettes"));
    function Active return Boolean is (Current /= Off);
    function Holding return Boolean is (Current = Loading);
    function Clock_Pace return Float is (if Current in Loading | Riding then Pace else 0.0);
@@ -147,7 +167,7 @@ package body Rounds is
          begin
             if Tab > 0 then
                for B of Bakeries loop
-                  if To_String (B.Name) = L (Tab + 1 .. L'Last) then
+                  if (if B.Presents then "presents: " else "") & To_String (B.Name) = L (Tab + 1 .. L'Last) then
                      B.Best := Float'Value (L (L'First .. Tab - 1));
                   end if;
                end loop;
@@ -172,7 +192,7 @@ package body Rounds is
       for B of Bakeries loop
          if B.Best > 0.0 then
             Ada.Text_IO.Put_Line (F, Ada.Strings.Fixed.Trim (Float'Image (B.Best), Ada.Strings.Left)
-                                  & ASCII.HT & To_String (B.Name));
+                                  & ASCII.HT & (if B.Presents then "presents: " else "") & To_String (B.Name));
          end if;
       end loop;
       Ada.Text_IO.Close (F);
@@ -195,13 +215,23 @@ package body Rounds is
          begin
             if L'Length > 0 and then L (L'First) /= '#' and then S2 > 0 then
                Geo.To_Local (Long_Float'Value (L (L'First .. S1 - 1)), Long_Float'Value (L (S1 + 1 .. S2 - 1)), X, Z);
-               Bakeries.Append ((+L (S2 + 1 .. L'Last), Float (X), Float (Z), 0.0));
+               Bakeries.Append ((+L (S2 + 1 .. L'Last), Float (X), Float (Z), 0.0, False));
             end if;
          exception
             when Constraint_Error => null;
          end;
       end loop;
       Ada.Text_IO.Close (F);
+      if Almanac.Month = 12 then
+         for T of Toy_Shops loop
+            declare
+               X, Z : Long_Float;
+            begin
+               Geo.To_Local (T.Lat, T.Lon, X, Z);
+               Bakeries.Append ((T.Name, Float (X), Float (Z), 0.0, True));
+            end;
+         end loop;
+      end if;
       Read_Best;
    exception
       when others =>
@@ -274,7 +304,8 @@ package body Rounds is
                   declare
                      R : constant Float := Rnd;
                      K : constant Customer_Kind :=
-                       (if Taken (School) = 0 and then R < 0.12 then School
+                       (if Gifts then Family
+                        elsif Taken (School) = 0 and then R < 0.12 then School
                         elsif R < 0.55 then Cafe elsif R < 0.8 then Hotel
                         elsif Taken (Restaurant) < 2 then Restaurant else Cafe);
                      L : constant Name_List := Names (K).all;
@@ -299,7 +330,8 @@ package body Rounds is
                                      when Cafe       => 3 + Natural (Float'Floor (Rnd * 4.0)),
                                      when Hotel      => 6 + Natural (Float'Floor (Rnd * 5.0)),
                                      when Restaurant => 2 + Natural (Float'Floor (Rnd * 3.0)),
-                                     when School     => 10 + Natural (Float'Floor (Rnd * 4.0)));
+                                     when School     => 10 + Natural (Float'Floor (Rnd * 4.0)),
+                                     when Family     => 1 + Natural (Float'Floor (Rnd * 3.99)));
                      C.Skin := (case Natural (Float'Floor (Rnd * 3.99)) is
                                    when 0 => (0.86, 0.68, 0.56), when 1 => (0.76, 0.57, 0.44),
                                    when 2 => (0.58, 0.40, 0.29), when others => (0.40, 0.27, 0.19));
@@ -368,7 +400,7 @@ package body Rounds is
          RH := 0.0;
       end if;
       --  at the kerb by the door, a little before sunrise
-      Start_At := Float'Max (4.5, Float'Min (7.25, Sunrise - 0.75));
+      Start_At := (if Gifts then 21.0 else Float'Max (4.5, Float'Min (7.25, Sunrise - 0.75)));
       Hour := Start_At;
       Now := Hour;
       Choose_Customers;
@@ -430,7 +462,8 @@ package body Rounds is
          Broken := Broken + N;
          Broken_All := Broken_All + N;
          Knock_Wait := 1.0;
-         Say ((if N = 1 then "Crack! A baguette broke in the crate" else "Crack! Two baguettes broke"));
+         Say ((if Gifts then (if N = 1 then "Oh non ! A present got crushed in the sack" else "Oh non ! Two presents crushed")
+               elsif N = 1 then "Crack! A baguette broke in the crate" else "Crack! Two baguettes broke"));
       end;
    end Impact;
 
@@ -460,6 +493,13 @@ package body Rounds is
       if C.Given < C.Loaves then
          C.Tip := 0.0;
          Say (To_String (C.Name) & ": ""Il en manque !"" (" & Natural'Image (C.Loaves - C.Given) & " short)");
+      elsif Gifts then
+         C.Tip := (if Late <= 0.0 then Base + (if Late < -8.0 then 0.5 else 0.0)
+                   else Float'Max (0.0, Base - 0.25 * Late));
+         Say (To_String (C.Name) & ": "
+              & (if Late <= 0.0 then """Joyeux Noël ! Les enfants dorment encore.""" elsif Late > 10.0
+                 then """Enfin ! Les petits ont failli vous voir...""" else """Joyeux Noël, juste à temps !""")
+              & (if C.Tip > 0.0 then "  +" & Euros (C.Tip) else ""));
       elsif Late <= 0.0 then
          C.Tip := Base + (if Late < -8.0 then 0.5 else 0.0);
          Say (To_String (C.Name) & ": "
@@ -501,8 +541,9 @@ package body Rounds is
             if Load_Time <= 0.0 then
                Current := Riding;
                Sound.Effect (Sound.Go_Beep, 0.8, 0.0);
-               Say ("The crate is full: " & Ada.Strings.Fixed.Trim (Natural'Image (Crate), Ada.Strings.Left)
-                    & " baguettes, warm.  Bonne route !");
+               Say ((if Gifts then "The sack is full: " else "The crate is full: ")
+                    & Ada.Strings.Fixed.Trim (Natural'Image (Crate), Ada.Strings.Left)
+                    & (if Gifts then " presents, wrapped.  Joyeux Noël !" else " baguettes, warm.  Bonne route !"));
             end if;
          when Riding =>
             if abs Player.Speed < 2.5 then
@@ -592,8 +633,9 @@ package body Rounds is
       if (Shop_DX - Me_X) ** 2 + (Shop_DZ - Me_Z) ** 2 < 200.0 ** 2 then
          Figures.Person
            (Translation ((Shop_DX, Terrain.Height (Shop_DX, Shop_DZ), Shop_DZ)) * Rotation_Y (-Shop_Face),
-            (0.93, 0.92, 0.88), (0.8, 0.62, 0.5), (0.85, 0.84, 0.8),
-            Hat => Figures.Cap, Hat_Colour => (0.95, 0.95, 0.93),
+            (if Gifts then (0.75, 0.08, 0.08) else (0.93, 0.92, 0.88)), (0.8, 0.62, 0.5),
+            (if Gifts then (0.12, 0.1, 0.1) else (0.85, 0.84, 0.8)),
+            Hat => Figures.Cap, Hat_Colour => (if Gifts then (0.75, 0.08, 0.08) else (0.95, 0.95, 0.93)),
             Arm_Up => (if Current = Loading then 0.0 else -2.5 + 0.35 * Sin (Time * 6.0)));
       end if;
       --  the customers at their doors: a waiter's white shirt, a hotel
@@ -610,15 +652,24 @@ package body Rounds is
                  (Translation ((C.DX, Terrain.Height (C.DX, C.DZ), C.DZ)) * Rotation_Y (-C.Face),
                   (case C.Kind is
                       when Cafe => (0.92, 0.92, 0.9), when Hotel => (0.12, 0.14, 0.3),
-                      when Restaurant => (0.95, 0.95, 0.93), when School => (0.35, 0.55, 0.8)),
+                      when Restaurant => (0.95, 0.95, 0.93), when School => (0.35, 0.55, 0.8),
+                      when Family => (0.45, 0.2, 0.25)),
                   C.Skin,
                   (case C.Kind is
                       when Cafe => (0.08, 0.08, 0.09), when Hotel => (0.1, 0.11, 0.2),
-                      when Restaurant => (0.3, 0.3, 0.32), when School => (0.25, 0.25, 0.3)),
+                      when Restaurant => (0.3, 0.3, 0.32), when School => (0.25, 0.25, 0.3),
+                      when Family => (0.2, 0.2, 0.25)),
                   Hat => (if C.Kind = Hotel then Figures.Kepi else Figures.None),
                   Hat_Colour => (0.12, 0.14, 0.3),
                   Arm_Up => (if not C.Delivered and then D2 < 60.0 ** 2 then -2.5 + 0.35 * Sin (Time * 7.0)
                              else 0.0));
+               --  and a child beside them, in pyjamas, a little excited
+               if C.Kind = Family then
+                  Figures.Person
+                    (Translation ((C.DX, Terrain.Height (C.DX, C.DZ), C.DZ)) * Rotation_Y (-C.Face)
+                     * Translation ((0.7, 0.05 * abs Sin (Time * 5.0 + C.X), 0.2)) * Scale (0.6),
+                     (0.4, 0.6, 0.9), C.Skin, (0.4, 0.6, 0.9));
+               end if;
             end if;
          end;
       end loop;
@@ -637,7 +688,7 @@ package body Rounds is
          Next : constant String :=
            (if T = 0 then ""
             else "   next: <b>" & To_String (Customers (T).Name) & "</b>, " & To_String (Customers (T).Address)
-                 & ", opens " & Clock_Image (Customers (T).Opens)
+                 & (if Gifts then ", by " else ", opens ") & Clock_Image (Customers (T).Opens)
                  & Natural'Image (Natural (Sqrt ((Customers (T).X - Me_X) ** 2 + (Customers (T).Z - Me_Z) ** 2)))
                  & " m");
       begin
@@ -648,9 +699,10 @@ package body Rounds is
          end loop;
          return "<span font_family='monospace' background='#000000a0' foreground='white'>  "
            & "<b>" & To_String (Bakeries (Which).Name) & "</b>   " & Clock_Image (Now)
-           & (if Current = Loading then "   loading the crate..."
+           & (if Current = Loading then (if Gifts then "   filling the sack..." else "   loading the crate...")
               else Next & "   " & Ada.Strings.Fixed.Trim (Natural'Image (Left), Ada.Strings.Left) & " to go")
-           & "   crate" & Natural'Image (Crate) & "   tips " & Euros (Tips) & "  "
+           & (if Gifts then "   sack" else "   crate") & Natural'Image (Crate)
+           & (if Gifts then "   étrennes " else "   tips ") & Euros (Tips) & "  "
            & (if Said_Time > 0.0 then (1 => ASCII.LF) & "  " & To_String (Said) & "  " else "")
            & "</span>";
       end;
@@ -659,7 +711,7 @@ package body Rounds is
    function Banner return String is
    begin
       if Current = Loading then
-         return "Au boulot !";
+         return (if Gifts then "Joyeux Noël !" else "Au boulot !");
       end if;
       return "";
    end Banner;
@@ -671,7 +723,8 @@ package body Rounds is
       if Current /= Done then
          return "";
       end if;
-      T := +("<span font_family='monospace'><b><span foreground='#ffd27a'>The morning round, "
+      T := +("<span font_family='monospace'><b><span foreground='#ffd27a'>"
+             & (if Gifts then "Christmas Eve, " else "The morning round, ")
              & To_String (Bakeries (Which).Name) & "</span></b>" & LF & LF);
       for I in 1 .. N_Customers loop
          declare
@@ -687,16 +740,19 @@ package body Rounds is
                     & "  " & Euros (C.Tip) & LF);
          end;
       end loop;
-      Append (T, LF & "  Tips          " & Euros (Tips) & LF);
+      Append (T, LF & (if Gifts then "  Étrennes      " else "  Tips          ") & Euros (Tips) & LF);
       if Broken_All > 0 then
-         Append (T, "  Broken        " & Ada.Strings.Fixed.Trim (Natural'Image (Broken_All), Ada.Strings.Left)
-                 & (if Broken_All = 1 then " baguette" else " baguettes") & LF);
+         Append (T, (if Gifts then "  Crushed       " else "  Broken        ")
+                 & Ada.Strings.Fixed.Trim (Natural'Image (Broken_All), Ada.Strings.Left)
+                 & " " & Thing (Broken_All) & LF);
       end if;
       Append (T, (if New_Best then
-                    "  <b><span foreground='#7fe08a'>Best morning!</span></b>"
+                    "  <b><span foreground='#7fe08a'>" & (if Gifts then "Best Christmas Eve!" else "Best morning!")
+                    & "</span></b>"
                     & (if Old_Best > 0.0 then "  (was " & Euros (Old_Best) & ")" else "") & LF
                   else "  Best          " & Euros (Bakeries (Which).Best) & LF));
-      Append (T, LF & "<span foreground='#aab'>  Enter: another morning    Esc: back to the city</span></span>");
+      Append (T, LF & "<span foreground='#aab'>  Enter: "
+              & (if Gifts then "another round" else "another morning") & "    Esc: back to the city</span></span>");
       return To_String (T);
    end Panel_Text;
 

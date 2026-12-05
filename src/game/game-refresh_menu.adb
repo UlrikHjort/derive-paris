@@ -55,7 +55,8 @@ begin
       Line (Trials.Count + 1, "back");
    elsif Level = Rounds_Menu then
       for I in 1 .. Rounds.Count loop
-         Line (I, Escape (Rounds.Name (I))
+         Line (I, (if Rounds.Presents (I) then "<span foreground='#ff9a8a'>Christmas Eve:</span> " else "")
+               & Escape (Rounds.Name (I))
                & (if Rounds.Best (I) > 0.0
                   then "  <span foreground='#9fd4a8'>(best" & Natural'Image (Natural (Float'Floor (Rounds.Best (I))))
                        & " € in tips)</span>"
