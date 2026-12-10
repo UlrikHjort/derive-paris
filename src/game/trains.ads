@@ -2,11 +2,12 @@
 --  Copyright (c) 2026 Ulrik Hørlyk Hjort
 --  SPDX-License-Identifier: MIT
 --
---  Trains out of the big stations: TGVs out of the Gare du Nord, the Gare
---  de l'Est and the Gare de Lyon, and a double-deck suburban train out of
---  the Gare du Nord.  Each runs its line (train_*.txt, made by osm2tiles:
---  the tracks from the platforms out to the edge of the city, with their
---  height) out and back again, waiting at the platform in between.
+--  Trains out of the big stations, two from each of the Gare du Nord, the
+--  Gare de l'Est and the Gare de Lyon: TGVs, and a double-deck suburban
+--  train out of the Gare du Nord.  Each runs its line (train_*.txt, made by
+--  osm2tiles: the tracks from the platforms out to the edge of the city,
+--  with their height) out and back again, waiting at the platform in
+--  between; the two of a station take turns on its tracks.
 
 with GL;
 with Math3D;

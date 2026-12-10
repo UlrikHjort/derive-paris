@@ -420,7 +420,7 @@ package body Sound is
                end if;
             end;
          when Horn =>
-            Env := (if E.T < 0.03 then E.T / 0.03 else 1.0);
+            Env := (if E.T < 0.03 then E.T / 0.03 else 1.0) * Float'Min (1.0, (E.Dur - E.T) / 0.04);
             E.Phase := E.Phase + E.Freq * Dt;
             S := (if E.Phase - Float'Floor (E.Phase) < 0.5 then 1.0 else -1.0)
               + (if 1.26 * E.Phase - Float'Floor (1.26 * E.Phase) < 0.5 then 1.0 else -1.0);
@@ -1025,6 +1025,17 @@ package body Sound is
                         Pan => 0.8 * Where, others => <>));
                   Add ((Kind => Tone, Dur => 2.2, Volume => 0.1 * Loud, Freq => 147.0,
                         Pan => 0.8 * Where, others => <>));
+               when Train_Horn =>
+                  --  a train's horn: two blasts, short then long, of a
+                  --  harsh chord of reeds (each Horn is two of them)
+                  for Blast in 0 .. 1 loop
+                     for Reed in 0 .. 1 loop
+                        Add ((Kind => Horn, Dur => (if Blast = 0 then 0.35 else 1.3),
+                              T => -0.55 * Float (Blast),
+                              Volume => 0.13 * Loud, Freq => (if Reed = 0 then 277.0 else 370.0),
+                              Pan => 0.8 * Where, others => <>));
+                     end loop;
+                  end loop;
                when Chime =>
                   --  the radio's little tune before the news: four notes up
                   declare

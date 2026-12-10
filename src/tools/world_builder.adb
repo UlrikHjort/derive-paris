@@ -5219,11 +5219,15 @@ package body World_Builder is
       Kind : String (1 .. 4);   --  tgv_, rer_
       From_Lat, From_Lon, To_Lat, To_Lon : Long_Float;
    end record;
-   Train_Lines : constant array (1 .. 4) of Train_Line :=
+   --  Two trains out of each station, from different platforms, so one
+   --  can be in while the other is out
+   Train_Lines : constant array (1 .. 6) of Train_Line :=
      (("nord", "tgv_", 48.8820, 2.3560, 48.8998, 2.3549),
       ("nor2", "rer_", 48.8835, 2.3540, 48.8998, 2.3549),
       ("est_", "tgv_", 48.8790, 2.3600, 48.8985, 2.4400),
-      ("lyon", "tgv_", 48.8430, 2.3760, 48.8160, 2.4170));
+      ("est2", "tgv_", 48.8786921, 2.3609967, 48.8985, 2.4400),    --  voie 22
+      ("lyon", "tgv_", 48.8435403, 2.3753569, 48.8160, 2.4170),   --  voie K
+      ("lyo2", "tgv_", 48.8439802, 2.3761336, 48.8160, 2.4170));   --  voie 7
 
    function Track_Height (P : P2) return Long_Float is
    begin

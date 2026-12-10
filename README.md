@@ -324,12 +324,14 @@ level.
 
 ### Trains
 
-TGVs run out of the Gare du Nord, the Gare de l'Est and the Gare de Lyon, and a
-double-deck suburban train out of the Gare du Nord: out along their line to the
-edge of the city, and some minutes later back in to the platform, where they
-wait before setting off again with a blast of the horn.  Their lines are found
-by `make tiles` in the tracks (`train_*.txt` in `tiles/`), the way a train can
-run through the switches.  On foot you are pushed out of a passing train's way.
+Two trains run out of each of the Gare du Nord, the Gare de l'Est and the Gare
+de Lyon, TGVs and a double-deck suburban train, each from its own platform: out
+along their line to the edge of the city, and some minutes later back in to the
+platform, where they wait before setting off again.  The two of a station share
+its tracks, so one waits while the other is on the line.  A train sounds its
+horn as it sets off and as it comes by you.  Their lines are found by
+`make tiles` in the tracks (`train_*.txt` in `tiles/`), the way a train can run
+through the switches.  On foot you are pushed out of a passing train's way.
 
 ### Up in the balloon
 

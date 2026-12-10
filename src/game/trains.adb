@@ -43,9 +43,11 @@ package body Trains is
       Speed  : Float := 0.0;
       Phase  : Phase_Type := Waiting;
       Timer  : Float := 0.0;
+      Station : String (1 .. 3) := "   ";   --  two trains of a station share its tracks
+      Hooted  : Boolean := False;          --  has sounded its horn at us on this run
    end record;
 
-   Max_Trains : constant := 6;
+   Max_Trains : constant := 8;
    All_Trains : array (1 .. Max_Trains) of Train;
    Count : Natural := 0;
 
@@ -113,6 +115,9 @@ package body Trains is
             declare
                Head : constant String := Ada.Text_IO.Get_Line (F);
             begin
+               if Head'Length >= 3 then
+                  T.Station := Head (Head'First .. Head'First + 2);
+               end if;
                T.Kind := (if Head'Length >= 8 and then Head (Head'First + 5 .. Head'First + 7) = "rer"
                           then Suburban else TGV);
             end;
@@ -160,6 +165,29 @@ package body Trains is
 
    Ticks : Natural := 0;
 
+   --  Is another train of the same station on the line just now?  They
+   --  share the tracks out of it, so only one runs at a time.
+   function Line_Busy (I : Positive) return Boolean is
+   begin
+      for J in 1 .. Count loop
+         if J /= I and then All_Trains (J).Station = All_Trains (I).Station
+           and then All_Trains (J).Phase in Out_Bound | In_Bound
+         then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Line_Busy;
+
+   --  The horn, louder the nearer we are
+   procedure Hoot (T : Train; Listener : Vec3) is
+      D : constant Float := Length (At_Distance (T, T.Front) - Listener);
+   begin
+      if D < 500.0 then
+         Sound.Effect (Sound.Train_Horn, Float'Min (1.0, 80.0 / (D + 30.0)), 0.0);
+      end if;
+   end Hoot;
+
    procedure Update (Dt : Float; Listener : Vec3) is
    begin
       Ticks := Ticks + 1;
@@ -171,61 +199,69 @@ package body Trains is
               & Integer (At_Distance (T, T.Front).Z)'Image);
          end loop;
       end if;
-      for T of All_Trains (1 .. Count) loop
-         case T.Phase is
-            when Waiting =>
-               T.Timer := T.Timer - Dt;
-               if T.Timer <= 0.0 then
-                  T.Phase := Out_Bound;
-                  T.Dir := 1.0;
-                  T.Speed := 0.0;
+      for I in 1 .. Count loop
+         declare
+            T : Train renames All_Trains (I);
+         begin
+            --  a train running by sounds its horn once, as it comes near
+            if T.Phase in Out_Bound | In_Bound and then not T.Hooted and then T.Speed > 8.0
+              and then Length (At_Distance (T, T.Front) - Listener) < 120.0
+            then
+               T.Hooted := True;
+               Hoot (T, Listener);
+            end if;
+            case T.Phase is
+               when Waiting =>
+                  T.Timer := T.Timer - Dt;
+                  if T.Timer <= 0.0 and then not Line_Busy (I) then
+                     T.Phase := Out_Bound;
+                     T.Dir := 1.0;
+                     T.Speed := 0.0;
+                     Hoot (T, Listener);
+                     --  (heard already, if we are by it)
+                     T.Hooted := Length (At_Distance (T, T.Front) - Listener) < 120.0;
+                  end if;
+               when Out_Bound =>
                   declare
-                     D : constant Float := Length (At_Distance (T, T.Front) - Listener);
+                     Limit : constant Float := (if T.Front < Yard + Train_Length (T) then Yard_Speed else Top_Speed);
                   begin
-                     if D < 400.0 then
-                        Sound.Effect (Sound.Foghorn, Float'Min (1.0, 60.0 / (D + 20.0)), 0.0);
+                     T.Speed := Float'Min (Limit, T.Speed + Accel * Dt);
+                     T.Front := T.Front + T.Speed * Dt;
+                     if T.Front - Train_Length (T) > Line_Length (T) + 20.0 then
+                        T.Phase := Away;
+                        T.Timer := 30.0 + 90.0 * Rnd;
                      end if;
                   end;
-               end if;
-            when Out_Bound =>
-               declare
-                  Limit : constant Float := (if T.Front < Yard + Train_Length (T) then Yard_Speed else Top_Speed);
-               begin
-                  T.Speed := Float'Min (Limit, T.Speed + Accel * Dt);
-                  T.Front := T.Front + T.Speed * Dt;
-                  if T.Front - Train_Length (T) > Line_Length (T) + 20.0 then
-                     T.Phase := Away;
-                     T.Timer := 30.0 + 90.0 * Rnd;
+               when Away =>
+                  T.Timer := T.Timer - Dt;
+                  if T.Timer <= 0.0 and then not Line_Busy (I) then
+                     T.Phase := In_Bound;
+                     T.Hooted := False;
+                     T.Dir := -1.0;
+                     T.Front := Line_Length (T) + 20.0;
+                     T.Speed := Top_Speed;
                   end if;
-               end;
-            when Away =>
-               T.Timer := T.Timer - Dt;
-               if T.Timer <= 0.0 then
-                  T.Phase := In_Bound;
-                  T.Dir := -1.0;
-                  T.Front := Line_Length (T) + 20.0;
-                  T.Speed := Top_Speed;
-               end if;
-            when In_Bound =>
-               declare
-                  Left  : constant Float := Float'Max (0.0, T.Front - 5.0);
-                  Limit : constant Float :=
-                    Float'Min ((if T.Front < Yard then Yard_Speed else Top_Speed), Sqrt (2.0 * Brake * Left) + 0.3);
-               begin
-                  if T.Speed > Limit then
-                     T.Speed := Float'Max (Limit, T.Speed - Brake * Dt);
-                  else
-                     T.Speed := Float'Min (Limit, T.Speed + Accel * Dt);
-                  end if;
-                  T.Front := T.Front - T.Speed * Dt;
-                  if Left < 0.3 then
-                     --  in at the platform; out again later, the other end first
-                     T.Phase := Waiting;
-                     T.Front := T.Front + Train_Length (T);
-                     T.Timer := 60.0 + 60.0 * Rnd;
-                  end if;
-               end;
-         end case;
+               when In_Bound =>
+                  declare
+                     Left  : constant Float := Float'Max (0.0, T.Front - 5.0);
+                     Limit : constant Float :=
+                       Float'Min ((if T.Front < Yard then Yard_Speed else Top_Speed), Sqrt (2.0 * Brake * Left) + 0.3);
+                  begin
+                     if T.Speed > Limit then
+                        T.Speed := Float'Max (Limit, T.Speed - Brake * Dt);
+                     else
+                        T.Speed := Float'Min (Limit, T.Speed + Accel * Dt);
+                     end if;
+                     T.Front := T.Front - T.Speed * Dt;
+                     if Left < 0.3 then
+                        --  in at the platform; out again later, the other end first
+                        T.Phase := Waiting;
+                        T.Front := T.Front + Train_Length (T);
+                        T.Timer := 60.0 + 60.0 * Rnd;
+                     end if;
+                  end;
+            end case;
+         end;
       end loop;
    end Update;
 
