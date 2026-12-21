@@ -169,6 +169,9 @@ begin
          if N > 0 then
             glUniform4fv (WU.Lights, GLsizei (N), Lights'Address);
          end if;
+         --  and which of them light where (texture unit 1)
+         Light_Grid.Update (Lights, N, Cam_Pos.X, Cam_Pos.Z, Wetness > 0.02, WU.Grid, 1);
+         Set (WU.Light_Grid, 1);
          Set (WU.Head_Pos, Vec3'(Player.X, Player.Ground + 0.75, Player.Z) + 2.2 * Fwd);
          Set (WU.Head_Dir, Normalize (Fwd + (0.0, -0.06, 0.0)));
          Set (WU.Head_On, (if Mode = Driving then Smoothstep (0.2, 0.6, Night) else 0.0));

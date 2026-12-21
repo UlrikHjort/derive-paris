@@ -44,6 +44,8 @@ begin
           Gallery       => Location (World_Prog, "uGallery"),
           Lights        => Location (World_Prog, "uLights"),
           Light_Count   => Location (World_Prog, "uLightCount"),
+          Light_Grid    => Location (World_Prog, "uLightGrid"),
+          Grid          => Location (World_Prog, "uGrid"),
           Head_Pos      => Location (World_Prog, "uHeadPos"),
           Head_Dir      => Location (World_Prog, "uHeadDir"),
           Head_On       => Location (World_Prog, "uHeadOn"),
