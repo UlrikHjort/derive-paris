@@ -998,7 +998,9 @@ Surface wall(vec2 uv, float seed, vec3 N, vec3 V)
     }
 
     if (uXmas > 0.5) {
-        vec4 xm = xmasWindow(uv, cell, h, ground, fw) * w;
+        // (w can dip a hair below 0 at a window's edge, and a negative
+        // colour to the power 2.2 is NaN: drawn black)
+        vec4 xm = xmasWindow(uv, cell, h, ground, fw) * clamp(w, 0.0, 1.0);
         // seen from close by; from afar just a little warmth
         c = mix(c, vec3(0.12, 0.08, 0.05), xm.a * detail);
         s.emissive += toLinear(xm.rgb) * (0.25 + 1.6 * uNight) * detail;
