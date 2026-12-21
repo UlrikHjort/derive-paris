@@ -60,6 +60,16 @@ vec3 kodachrome(vec3 c)
 uniform float uTrash;        // 0 .. 1: paper, cans and bottles the morning after a fête
 uniform vec4 uLights[64];    // street lamps: xyz position, w intensity
 uniform int uLightCount;
+uniform sampler2D uLightGrid; // lists of lamps (light_grid.ads): up to 64 to a list, 4 to a texel;
+                             // rows 0-15 a grid on the ground, 16-31 the directions round the camera
+uniform vec4 uGrid;          // the grid: corner xz, 1 / cell size, cells across
+
+// lamps 4T .. 4T+3 (T 0 .. 15) of list L (0 .. 255 the grid's cells,
+// 256 .. 511 the directions): their places in uLights, -1 past the end
+ivec4 lampsOf(int L, int T)
+{
+    return ivec4(texelFetch(uLightGrid, ivec2((L % 16) * 16 + T, L / 16), 0) * 255.0 + 0.5) - 1;
+}
 uniform vec3 uHeadPos;       // player's headlights
 uniform vec3 uHeadDir;
 uniform float uHeadOn;
@@ -1122,10 +1132,19 @@ vec3 localLightSpec(vec3 N, vec3 V, float gloss, out vec3 specular)
     if (uNight < 0.01) return vec3(0.0);
     vec3 sum = vec3(0.0);
     vec3 lampColor = vec3(1.0, 0.62, 0.30);
-    for (int i = 0; i < uLightCount; i++) {
+    // only the lamps that reach this spot's cell
+    ivec2 cell = ivec2(floor((vWorld.xz - uGrid.xy) * uGrid.z));
+    int cells = int(uGrid.w);
+    bool inside = uLightCount > 0 && cell.x >= 0 && cell.y >= 0 && cell.x < cells && cell.y < cells;
+    int list = cell.y * cells + cell.x;
+    ivec4 ids;
+    for (int k = 0; inside && k < 64; k++) {
+        if ((k & 3) == 0) ids = lampsOf(list, k >> 2);
+        int i = ids[k & 3];
+        if (i < 0) break;
         vec3 d = uLights[i].xyz - vWorld;
         float d2 = dot(d, d);
-        float reach = gloss > 0.0 ? 6400.0 : 900.0;
+        float reach = gloss > 0.0 ? 6400.0 : 900.0;   // (the grid holds lamps as far)
         if (d2 < reach) {
             float dist = sqrt(d2);
             vec3 L = d / dist;
@@ -1168,7 +1187,14 @@ vec3 wetStreaks(float wet, float puddle)
     vec3 lampColor = vec3(1.0, 0.62, 0.30);
     float len = mix(0.05, 0.14, puddle);       // how far the streak runs
     vec3 sum = vec3(0.0);
-    for (int i = 0; i < uLightCount; i++) {
+    // only the lamps that lie this way from the camera (not those behind
+    // it, as before: their streaks would point the wrong way)
+    int bin = int(floor(atan(hF.y, hF.x) / (6.2831853 / 256.0))) & 255;
+    ivec4 ids;
+    for (int k = 0; uLightCount > 0 && k < 64; k++) {
+        if ((k & 3) == 0) ids = lampsOf(256 + bin, k >> 2);
+        int i = ids[k & 3];
+        if (i < 0) break;
         vec3 Lp = uLights[i].xyz;
         vec3 C = Lp - uCamPos;
         float cd2 = dot(C.xz, C.xz);

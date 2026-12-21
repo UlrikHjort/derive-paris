@@ -115,6 +115,7 @@ with Ufo;
 with Vitrines;
 with Wheel;
 with World;
+with Light_Grid;
 with Xmas;
 
 --  The game: the window, the world and everything in it, frame by frame.
@@ -454,7 +455,7 @@ package body Game is
    type World_Uniforms is record
       View_Proj, Model, Shadow_Matrix, Cam_Pos, Sun_Dir, Sun_Color,
       Sky_Zenith, Sky_Horizon, Fog_Density, Time, Car_Color,
-      Shadow_Map, Shadows, Amb_Sky, Amb_Ground, Night, Lights, Light_Count,
+      Shadow_Map, Shadows, Amb_Sky, Amb_Ground, Night, Lights, Light_Count, Light_Grid, Grid,
       Head_Pos, Head_Dir, Head_On, Extra_Color, Extra_Color2, Wet,
       Tower_Lights, Sparkle, Snow_Cover, Xmas_On, Autumn, Bare, Litter, Trash, Gallery,
       Mist, Mist_Y, Heat, Blossom, Petals, Flood, Seine, Seine_N : GLint;
