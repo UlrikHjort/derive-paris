@@ -1,5 +1,31 @@
 # Changes
 
+## 0.8.0 (December 2026)
+
+- **Railways:** the tracks, tram rails and platforms from OpenStreetMap.
+  The lines out of the Gare du Nord, the Gare de l'Est and the Gare de
+  Lyon run in their cuttings and up on their embankments, with bridges
+  over them and over the canals.
+- **Trains:** two out of each of those stations, TGVs and a double-deck
+  suburban train, out to the edge of the city and back. They have lights
+  at the ends, lit windows after dark, and a horn.
+- **Game controllers:** Xbox and PlayStation pads and the Steam
+  Controller, besides the G29 wheel. The keyboard still works with one
+  plugged in.
+- **A big map of Paris** on Shift+M.
+- **The plane's autopilot:** Tab flies to the GPS's destination and
+  circles there; Shift+Tab circles round the spot below.
+- **The green chairs** of the Luxembourg and the Tuileries.
+- **Crashes:** cars glance off walls and street furniture instead of
+  sticking to them, a crashed plane falls, and two-wheelers lean more
+  calmly.
+- **A softer plane:** a low hum and the air going by.
+- **Fixes:** ground on hills no longer shows through the ground in front
+  of it, the road seen from straight above no longer lets the pavement
+  through, no posters on fountains and monuments, and Q leaves the
+  apartment too.
+- **A few more surprises in season.**
+
 ## 0.7.0 (October 2026)
 
 - **Rain at night:** wet streets mirror every lamp as a long golden
