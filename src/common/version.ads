@@ -4,8 +4,8 @@
 --
 --  The version, in one place: the game shows it, the scripts read it from
 --  here (for the name they give when they download), and the release is
---  tagged with it (v0.8.0).
+--  tagged with it (v0.8.1).
 
 package Version is
-   Number : constant String := "0.8.0";
+   Number : constant String := "0.8.1";
 end Version;

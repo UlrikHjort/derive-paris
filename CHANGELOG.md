@@ -1,5 +1,13 @@
 # Changes
 
+## 0.8.1 (December 2026)
+
+- **Faster at night:** each spot on the screen now looks only at the
+  street lamps that reach it, not at all the lamps around. Busy streets
+  at night run up to about twice as fast.
+- **Fixes:** no more black marks round some windows, and lamps behind
+  you no longer leave reflections on wet streets in front of you.
+
 ## 0.8.0 (December 2026)
 
 - **Railways:** the tracks, tram rails and platforms from OpenStreetMap.
