@@ -378,23 +378,36 @@ package body World_Builder is
       (48.8242, 2.4044, 6.0), (48.8213, 2.4113, 6.0),     --  the Périphérique and others
       (48.8203, 2.4127, 6.0), (48.8185, 2.4142, 0.0), (48.8150, 2.4170, 0.0));
 
+   --  Saint-Lazare's trench, under the Place de l'Europe and the
+   --  Batignolles to the Pont Cardinet: here the heights have it already,
+   --  but smoothed away, so its points give the level of its floor (the
+   --  tracks' real height) instead of a depth, and whatever ground is above
+   --  that is cut down to it
+   Lazare_Line : constant Line_Points :=
+     ((48.87661, 2.32513, 2.3), (48.87776, 2.32412, 3.6), (48.87903, 2.32334, 3.6),
+      (48.88214, 2.32063, 3.6), (48.88515, 2.31765, 3.6), (48.88786, 2.31410, 3.6),
+      (48.89083, 2.30897, 3.2), (48.89381, 2.30385, 3.0));
+
    Cut_Reach : constant := 300.0;   --  from its line: the depth fades out
    Cut_Fade  : constant := 100.0;   --  over this much more
 
    type Cut_Kind is record
       Relation    : Osm_Id;
       First, Last : Positive;
+      Floor       : Boolean := False;   --  its points give a floor level, not a depth
    end record;
-   All_Points : constant Line_Points := Nord_Line & Est_Line & Lyon_Line;
+   All_Points : constant Line_Points := Nord_Line & Est_Line & Lyon_Line & Lazare_Line;
    N1 : constant Positive := Nord_Line'Length;
    N2 : constant Positive := N1 + Est_Line'Length;
    N3 : constant Positive := N2 + Lyon_Line'Length;
+   N4 : constant Positive := N3 + Lazare_Line'Length;
    --  (a railway land is an OSM relation or a closed way)
-   Cuts : constant array (1 .. 4) of Cut_Kind :=
-     ((9826280, 1, N1),             --  the Gare du Nord
-      (10152078, N1 + 1, N2),       --  the Gare de l'Est
-      (231076284, N2 + 1, N3),      --  the Gare de Lyon, and Bercy
-      (12756833, N2 + 1, N3));      --  the same line further out
+   Cuts : constant array (1 .. 5) of Cut_Kind :=
+     ((9826280, 1, N1, False),            --  the Gare du Nord
+      (10152078, N1 + 1, N2, False),      --  the Gare de l'Est
+      (231076284, N2 + 1, N3, False),     --  the Gare de Lyon, and Bercy
+      (12756833, N2 + 1, N3, False),      --  the same line further out
+      (713419016, N3 + 1, N4, True));     --  Saint-Lazare
 
    function Depth_At (C : Natural; X, Z : Long_Float) return Long_Float is
       function Ease (T : Long_Float) return Long_Float is
@@ -428,6 +441,9 @@ package body World_Builder is
             end;
          end;
       end loop;
+      if Cuts (C).Floor then
+         Depth := Long_Float'Max (0.0, Terrain.Height (X, Z) - Depth);
+      end if;
       if Best >= Cut_Reach + Cut_Fade then
          return 0.0;
       elsif Best > Cut_Reach then
@@ -439,6 +455,9 @@ package body World_Builder is
    function Deepest (C : Positive) return Long_Float is
       D : Long_Float := 0.0;
    begin
+      if Cuts (C).Floor then
+         return 15.0;   --  (as deep as the ground above it is high)
+      end if;
       for I in Cuts (C).First .. Cuts (C).Last loop
          D := Long_Float'Max (D, abs All_Points (I).Depth);
       end loop;
@@ -5216,18 +5235,22 @@ package body World_Builder is
 
    type Train_Line is record
       Name : String (1 .. 4);
-      Kind : String (1 .. 4);   --  tgv_, rer_
+      Kind : String (1 .. 4);   --  tgv_, rer_, ic__ (an Intercités: a locomotive and coaches)
       From_Lat, From_Lon, To_Lat, To_Lon : Long_Float;
    end record;
    --  Two trains out of each station, from different platforms, so one
    --  can be in while the other is out
-   Train_Lines : constant array (1 .. 6) of Train_Line :=
+   Train_Lines : constant array (1 .. 10) of Train_Line :=
      (("nord", "tgv_", 48.8820, 2.3560, 48.8998, 2.3549),
       ("nor2", "rer_", 48.8835, 2.3540, 48.8998, 2.3549),
       ("est_", "tgv_", 48.8790, 2.3600, 48.8985, 2.4400),
       ("est2", "tgv_", 48.8786921, 2.3609967, 48.8985, 2.4400),    --  voie 22
       ("lyon", "tgv_", 48.8435403, 2.3753569, 48.8160, 2.4170),   --  voie K
-      ("lyo2", "tgv_", 48.8439802, 2.3761336, 48.8160, 2.4170));   --  voie 7
+      ("lyo2", "tgv_", 48.8439802, 2.3761336, 48.8160, 2.4170),    --  voie 7
+      ("laz1", "rer_", 48.8766089, 2.3251282, 48.9000, 2.2930),    --  Saint-Lazare, to Levallois
+      ("laz2", "rer_", 48.8767521, 2.3241338, 48.9000, 2.2930),    --  a Saint-Germain track
+      ("aus1", "ic__", 48.8413217, 2.3666924, 48.8135, 2.3925),    --  Austerlitz voie 14, to Ivry
+      ("aus2", "ic__", 48.8410941, 2.3661104, 48.8135, 2.3925));   --  voie 19
 
    function Track_Height (P : P2) return Long_Float is
    begin
@@ -5451,15 +5474,22 @@ package body World_Builder is
                            declare
                               A : constant P2 := Pos (Path (I));
                               B : constant P2 := Pos (Path (I + 1));
+                              --  (a point in a tunnel is marked: the train is not drawn there)
+                              Under : Boolean := False;
                               Len : constant Long_Float := Dist (A, B);
                               T : Long_Float := Carry;
                            begin
+                              for Raw of Graph (Path (I)) loop
+                                 if Raw = -Path (I + 1) then
+                                    Under := True;
+                                 end if;
+                              end loop;
                               while T < Len loop
                                  declare
                                     P : constant P2 := A + (T / Len) * (B + (-1.0) * A);
                                  begin
                                     Put_Line (F, Long_Float'Image (P.X) & " " & Long_Float'Image (Track_Height (P))
-                                              & " " & Long_Float'Image (P.Z));
+                                              & " " & Long_Float'Image (P.Z) & (if Under then " 1" else ""));
                                     Count := Count + 1;
                                  end;
                                  T := T + Step;

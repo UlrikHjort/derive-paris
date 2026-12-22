@@ -3,11 +3,13 @@
 --  SPDX-License-Identifier: MIT
 --
 --  Trains out of the big stations, two from each of the Gare du Nord, the
---  Gare de l'Est and the Gare de Lyon: TGVs, and a double-deck suburban
---  train out of the Gare du Nord.  Each runs its line (train_*.txt, made by
---  osm2tiles: the tracks from the platforms out to the edge of the city,
---  with their height) out and back again, waiting at the platform in
---  between; the two of a station take turns on its tracks.
+--  Gare de l'Est, the Gare de Lyon, Saint-Lazare and Austerlitz: TGVs,
+--  double-deck suburban trains and Intercités.  Each runs its line
+--  (train_*.txt, made by osm2tiles: the tracks from the platforms out to
+--  the edge of the city, with their height, and which points are in a
+--  tunnel) out and back again, waiting at the platform in between; the two
+--  of a station take turns on its tracks.  In a long tunnel (under the
+--  Paris Rive Gauche) a train is not drawn.
 
 with GL;
 with Math3D;

@@ -319,13 +319,16 @@ downloaded once by `make tiles`).  If your tiles are older than this, run
 `make tiles` to see them.  Out of the Gare du Nord and the Gare de l'Est the
 lines run down in cuttings, under the streets' bridges; out of the Gare de Lyon
 the line first runs up on an embankment, over the Boulevard de Bercy and the
-Rue Proudhon, then down in a cutting.  Elsewhere the tracks still lie at street
-level.
+Rue Proudhon, then down in a cutting.  Out of Saint-Lazare the tracks run in
+their deep trench under the Place de l'Europe and the Boulevard des Batignolles,
+out to the Pont Cardinet; out of Austerlitz they go under the Paris Rive Gauche
+district.  Elsewhere the tracks lie at street level.
 
 ### Trains
 
-Two trains run out of each of the Gare du Nord, the Gare de l'Est and the Gare
-de Lyon, TGVs and a double-deck suburban train, each from its own platform: out
+Two trains run out of each of the Gare du Nord, the Gare de l'Est, the Gare de
+Lyon, Saint-Lazare and Austerlitz, each from its own platform: TGVs,
+double-deck suburban trains and, from Austerlitz, Intercités.  They run out
 along their line to the edge of the city, and some minutes later back in to the
 platform, where they wait before setting off again.  The two of a station share
 its tracks, so one waits while the other is on the line.  A train sounds its

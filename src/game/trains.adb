@@ -30,13 +30,16 @@ package body Trains is
    Gap        : constant := 0.8;    --  between two cars
 
    type Point_Array is array (1 .. Max_Points) of Vec3;
-   type Kind_Type is (TGV, Suburban);
+   type Flag_Array is array (1 .. Max_Points) of Boolean;
+   type Kind_Type is (TGV, Suburban, Intercity);
+   Long_Tunnel : constant := 25;   --  points (100 m): shorter ones are under a street, seen through
 
    type Phase_Type is (Waiting, Out_Bound, Away, In_Bound);
 
    type Train is record
       Kind   : Kind_Type := TGV;
       Pts    : Point_Array;
+      Under  : Flag_Array := (others => False);   --  in a long tunnel: not drawn
       N      : Natural := 0;
       Front  : Float := 0.0;       --  along the line, metres from the station
       Dir    : Float := 1.0;       --  +1 going out, -1 coming in
@@ -47,7 +50,7 @@ package body Trains is
       Hooted  : Boolean := False;          --  has sounded its horn at us on this run
    end record;
 
-   Max_Trains : constant := 8;
+   Max_Trains : constant := 12;
    All_Trains : array (1 .. Max_Trains) of Train;
    Count : Natural := 0;
 
@@ -55,15 +58,19 @@ package body Trains is
    function Rnd return Float is (Ada.Numerics.Float_Random.Random (Gen));
 
    --  the cars, front to back: their length, and the end cars' noses
-   type Car_Kind is (Power, Coach, Double_End, Double);
+   type Car_Kind is (Power, Coach, Double_End, Double, Loco, Corail, Cab_Coach);
    function Car_Length (K : Car_Kind) return Float is
-     (case K is when Power => 22.0, when Coach => 18.7, when Double_End | Double => 24.0);
+     (case K is when Power => 22.0, when Coach => 18.7, when Double_End | Double => 24.0,
+                when Loco => 17.5, when Corail | Cab_Coach => 26.4);
    type Make_Up is array (Positive range <>) of Car_Kind;
    TGV_Cars : constant Make_Up := (Power, Coach, Coach, Coach, Coach, Coach, Coach, Coach, Coach, Power);
    Sub_Cars : constant Make_Up := (Double_End, Double, Double, Double, Double, Double_End);
+   --  an Intercités: a locomotive, Corail coaches, and at the far end a
+   --  coach with a cab, to drive it back
+   IC_Cars  : constant Make_Up := (Loco, Corail, Corail, Corail, Corail, Corail, Corail, Corail, Cab_Coach);
 
    function Cars (T : Train) return Make_Up is
-     (if T.Kind = TGV then TGV_Cars else Sub_Cars);
+     (case T.Kind is when TGV => TGV_Cars, when Suburban => Sub_Cars, when Intercity => IC_Cars);
 
    function Train_Length (T : Train) return Float is
       L : Float := 0.0;
@@ -95,6 +102,41 @@ package body Trains is
       end;
    end At_Distance;
 
+   --  In a tunnel the heights are the ground's above it: the train runs
+   --  level from one end to the other instead.  Only in a long one is it
+   --  hidden; a short one is a street over the tracks, seen through.
+   procedure Through_Tunnels (T : in out Train) is
+      I : Positive := 1;
+   begin
+      while I <= T.N loop
+         if T.Under (I) then
+            declare
+               First : constant Positive := I;
+               Last  : Positive := I;
+            begin
+               while Last < T.N and then T.Under (Last + 1) loop
+                  Last := Last + 1;
+               end loop;
+               declare
+                  Y0 : constant Float := T.Pts (Positive'Max (1, First - 1)).Y;
+                  Y1 : constant Float := T.Pts (Positive'Min (T.N, Last + 1)).Y;
+               begin
+                  for J in First .. Last loop
+                     T.Pts (J).Y := Y0 + (Y1 - Y0) * Float (J - First + 1) / Float (Last - First + 2);
+                     T.Under (J) := Last - First + 1 >= Long_Tunnel;
+                  end loop;
+               end;
+               I := Last + 1;
+            end;
+         else
+            I := I + 1;
+         end if;
+      end loop;
+   end Through_Tunnels;
+
+   function Hidden (T : Train; D : Float) return Boolean is
+     (T.Under (Integer'Max (1, Integer'Min (T.N, Integer (Float'Floor (D / Step)) + 1))));
+
    procedure Load (Dir : String) is
       use Ada.Directories;
       Search : Search_Type;
@@ -119,31 +161,35 @@ package body Trains is
                   T.Station := Head (Head'First .. Head'First + 2);
                end if;
                T.Kind := (if Head'Length >= 8 and then Head (Head'First + 5 .. Head'First + 7) = "rer"
-                          then Suburban else TGV);
+                          then Suburban
+                          elsif Head'Length >= 7 and then Head (Head'First + 5 .. Head'First + 6) = "ic"
+                          then Intercity else TGV);
             end;
             while not Ada.Text_IO.End_Of_File (F) and then T.N < Max_Points loop
                declare
                   L : constant String := Ada.Text_IO.Get_Line (F);
-                  V : array (1 .. 3) of Float := (others => 0.0);
+                  V : array (1 .. 4) of Float := (others => 0.0);
                   K : Natural := 0;
                   First : Positive := L'First;
                begin
                   for I in L'First .. L'Last + 1 loop
                      if I > L'Last or else L (I) = ' ' then
-                        if I > First and then K < 3 then
+                        if I > First and then K < 4 then
                            K := K + 1;
                            V (K) := Float'Value (L (First .. I - 1));
                         end if;
                         First := I + 1;
                      end if;
                   end loop;
-                  if K = 3 then
+                  if K >= 3 then
                      T.N := T.N + 1;
                      T.Pts (T.N) := (V (1), V (2), V (3));
+                     T.Under (T.N) := K = 4 and then V (4) > 0.5;   --  (in a tunnel)
                   end if;
                end;
             end loop;
             Ada.Text_IO.Close (F);
+            Through_Tunnels (T);
             if T.N > 50 then
                --  each somewhere along its round, so they are not all in
                T.Phase := Waiting;
@@ -281,8 +327,10 @@ package body Trains is
          declare
             Mat_Glass : constant Float := (if Lit then 76.0 else Meshes.Mat_Glass);   --  amber, lit
             H  : constant Float := Car_Length (K) / 2.0;
-            Up : constant Float := (if K in Double_End | Double then 4.4 else 3.8);
-            Nose : constant Float := (case K is when Power => 7.0, when Double_End => 1.2, when others => 0.0);
+            Up : constant Float := (case K is when Double_End | Double => 4.4, when Loco => 3.9,
+                                              when Corail | Cab_Coach => 3.9, when others => 3.8);
+            Nose : constant Float := (case K is when Power => 7.0, when Double_End => 1.2,
+                                                when Loco => 0.9, when Cab_Coach => 0.6, when others => 0.0);
          begin
             Start;
             --  the bogies, dark under the body
@@ -295,6 +343,13 @@ package body Trains is
             --  the windows
             if K = Power then
                Box (-1.1, 1.1, Up - 0.95, Up - 0.25, -H + Nose - 0.2, -H + Nose + 0.6, Mat_Glass);
+            elsif K = Loco then
+               --  a cab at each end, the engine room between
+               Box (-1.1, 1.1, 2.4, 3.3, -H - 0.02, -H + 0.2, Mat_Glass);
+               Box (-1.1, 1.1, 2.4, 3.3, H - 0.2, H + 0.02, Mat_Glass);
+               Box (-1.48, 1.48, 2.4, 3.1, -H + 1.0, -H + 2.2, Mat_Glass);
+               Box (-1.48, 1.48, 2.4, 3.1, H - 2.2, H - 1.0, Mat_Glass);
+               Box (-1.48, 1.48, 2.6, 3.2, -H + 4.0, H - 4.0, Mat_Roof);   --  grilles
             else
                Box (-1.48, 1.48, 2.25, 2.95, -H + 1.6, H - 1.6, Mat_Glass);
                if K in Double_End | Double then
@@ -302,12 +357,14 @@ package body Trains is
                end if;
                if K = Double_End then
                   Box (-1.2, 1.2, 2.4, 3.6, -H - 0.02, -H + 0.2, Mat_Glass);
+               elsif K = Cab_Coach then
+                  Box (-1.1, 1.1, 2.4, 3.3, -H - 0.02, -H + 0.2, Mat_Glass);
                end if;
             end if;
             Box (-1.25, 1.25, Up, Up + 0.2, -H + Nose + 0.3, H - 0.4, Mat_Roof);
             --  the lights at the ends: white ahead, red behind (the shader
             --  lights one or the other the way the car faces)
-            if K in Power | Double_End then
+            if K in Power | Double_End | Loco | Cab_Coach then
                Box (-1.1, -0.7, 1.15, 1.45, -H - 0.03, -H + 0.1, Mat_Headlight);
                Box (0.7, 1.1, 1.15, 1.45, -H - 0.03, -H + 0.1, Mat_Headlight);
                Box (-1.1, -0.8, 1.15, 1.4, H - 0.1, H + 0.03, Mat_Taillight);
@@ -333,9 +390,13 @@ package body Trains is
          if T.Phase /= Away
            and then Length (At_Distance (T, T.Front) - Cam) < 2500.0 + Train_Length (T)
          then
-            Shaders.Set (Paint, (if T.Kind = TGV then Vec3'(0.92, 0.93, 0.95) else Vec3'(0.88, 0.89, 0.92)));
-            Shaders.Set (Stripe, (if T.Kind = TGV then Vec3'(0.10, 0.20, 0.55) else Vec3'(0.15, 0.30, 0.62)));
-            Shaders.Set (Roof, Vec3'(0.42, 0.45, 0.50));
+            Shaders.Set (Paint, (case T.Kind is when TGV => Vec3'(0.92, 0.93, 0.95),
+                                                when Suburban => Vec3'(0.88, 0.89, 0.92),
+                                                when Intercity => Vec3'(0.74, 0.76, 0.79)));
+            Shaders.Set (Stripe, (case T.Kind is when TGV => Vec3'(0.10, 0.20, 0.55),
+                                                 when Suburban => Vec3'(0.15, 0.30, 0.62),
+                                                 when Intercity => Vec3'(0.02, 0.45, 0.52)));
+            Shaders.Set (Roof, (if T.Kind = Intercity then Vec3'(0.30, 0.32, 0.35) else Vec3'(0.42, 0.45, 0.50)));
             declare
                Along : Float := 0.0;   --  from the front, back along the train
                List  : constant Make_Up := Cars (T);
@@ -351,13 +412,18 @@ package body Trains is
                      Heading : constant Float := Arctan (D.X, -D.Z);
                      Pitch   : constant Float := Arctan (D.Y, DL);
                      --  the last car of a TGV is a power car turned round
-                     Turn : constant Boolean := I = List'Last and then List (I) in Power | Double_End;
+                     Turn : constant Boolean := I = List'Last and then List (I) in Power | Double_End | Cab_Coach;
+                     --  (all of it inside a long tunnel)
+                     Gone : constant Boolean := Hidden (T, T.Front - T.Dir * Along)
+                       and then Hidden (T, T.Front - T.Dir * (Along + L));
                      M : constant Mat4 :=
                        Translation (0.5 * (F + B) + Vec3'(0.0, 0.12, 0.0)) * Rotation_Y (-Heading)
                        * Rotation_X (Pitch) * (if Turn then Rotation_Y (Pi) else Identity);
                   begin
-                     Shaders.Set (Model, M);
-                     Meshes.Draw (Car_Mesh (Night > 0.4, List (I)));
+                     if not Gone then
+                        Shaders.Set (Model, M);
+                        Meshes.Draw (Car_Mesh (Night > 0.4, List (I)));
+                     end if;
                      Along := Along + L + Gap;
                   end;
                end loop;
