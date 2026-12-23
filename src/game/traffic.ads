@@ -35,6 +35,13 @@ package Traffic is
 
    procedure Set_Density (Factor : Float);
 
+   procedure Set_Rush (Level : Float);
+   --  Rush hour (0 .. 1): the Périphérique fills up and jams in stop-and-go
+   --  waves, and the motorbikes ride between its lanes
+
+   function Rush_Here (X, Z : Float; Reach : Float := 18.0) return Boolean;
+   --  On the Périphérique (or this near it), in a jam
+
    procedure Set_Snow (Cover : Float);
    --  Snow lying on the streets (0 .. 1): snowploughs on the big roads
    --  1.0 = normal (180 vehicles), 0 = none, up to 2.2

@@ -2,7 +2,10 @@
 --  Copyright (c) 2026 Ulrik Hørlyk Hjort
 --  SPDX-License-Identifier: MIT
 --
+with Ada.Containers.Vectors;
 with Ada.Environment_Variables;
+with Ada.Strings.Fixed;
+with Ada.Strings.Unbounded;
 with Ada.Numerics;
 with Ada.Numerics.Elementary_Functions;
 with Ada.Numerics.Float_Random;
@@ -172,6 +175,78 @@ package body Traffic is
       end loop;
    end Reset;
 
+   ---------------------------------------------------------------------------
+   --  The Périphérique at rush hour
+   ---------------------------------------------------------------------------
+
+   Rush : Float := 0.0;
+
+   procedure Set_Rush (Level : Float) is
+   begin
+      Rush := Float'Max (0.0, Float'Min (1.0, Level));
+   end Set_Rush;
+
+   type Flag_Array is array (Natural range <>) of Boolean;
+   type Flag_Access is access Flag_Array;
+   Peri : Flag_Access := null;     --  which ways are the ring road
+   package Point_Vectors is new Ada.Containers.Vectors (Positive, Vec3);
+   Peri_Points : Point_Vectors.Vector;   --  its nodes, to tell where it is
+   Peri_Near   : Boolean := False;       --  near the focus (checked now and then)
+   Peri_Check  : Float := 0.0;
+
+   function Is_Peri (W : Natural) return Boolean is
+   begin
+      if Peri = null then
+         Peri := new Flag_Array (Ways'Range);
+         for I in Ways'Range loop
+            declare
+               N : constant String := Ada.Strings.Unbounded.To_String (Ways (I).Name);
+            begin
+               Peri (I) := Ada.Strings.Fixed.Index (N, "Boulevard P") > 0
+                 and then Ada.Strings.Fixed.Index (N, "riph") > 0;
+               if Peri (I) then
+                  for K in 0 .. Ways (I).Count - 1 loop
+                     declare
+                        P : constant Node := Point (I, K);
+                     begin
+                        Peri_Points.Append ((P.X, 0.0, P.Z));
+                     end;
+                  end loop;
+               end if;
+            end;
+         end loop;
+      end if;
+      return Peri (W);
+   end Is_Peri;
+
+   function Peri_Within (X, Z, R : Float) return Boolean is
+   begin
+      if Peri = null and then Ways /= null then
+         declare
+            Dummy : constant Boolean := Is_Peri (Ways'First);
+         begin
+            null;
+         end;
+      end if;
+      for P of Peri_Points loop
+         if (P.X - X) ** 2 + (P.Z - Z) ** 2 < R ** 2 then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Peri_Within;
+
+   function Rush_Here (X, Z : Float; Reach : Float := 18.0) return Boolean is
+     (Rush > 0.3 and then Loaded and then Peri_Within (X, Z, Reach));
+
+   --  How fast the jam lets you go here: waves of stop and go that run back
+   --  along the ring (round the middle of Paris, about 600 m apart)
+   function Jam_Speed (X, Z, Time : Float) return Float is
+      Phase : constant Float := 45.0 * Arctan (X, -Z) + 0.05 * Time;
+   begin
+      return Float'Max (0.0, 13.9 * (1.0 - Rush * (0.62 + 0.4 * Sin (Phase))));
+   end Jam_Speed;
+
    function Count return Natural is
       N : Natural := 0;
    begin
@@ -235,6 +310,13 @@ package body Traffic is
                Index := Lanes_Our_Way (W) - 1;                 --  left turn
             end if;
          end;
+      end if;
+      --  at rush hour on the ring road the motorbikes and scooters ride
+      --  on the line between the two left lanes, past the jam
+      if Rush > 0.2 and then not Four_Wheels (A.Kind) and then Is_Peri (A.Cur.W)
+        and then Lanes_Our_Way (W) >= 2
+      then
+         return (Lane_Offset (W, Lanes_Our_Way (W) - 1) + Lane_Offset (W, Lanes_Our_Way (W) - 2)) / 2.0;
       end if;
       return Lane_Offset (W, Index) + Two_Wheels_Right;
    end Lane_Goal;
@@ -304,6 +386,9 @@ package body Traffic is
             P, Q : Node;
             Len : Float;
             Ok  : Boolean := True;
+            At_T : Float := 0.0;            --  where along it
+            SX, SZ : Float := 0.0;          --  and that point
+            Jam_Spawn : Boolean := False;   --  into the rush hour on the ring road
          begin
             Pick_Segment (Focus_X, Focus_Z, Near, Spawn_Far, Rnd, Rnd, Rnd, Got, W, Seg);
             --  wide roads are busier: take narrow ones only half the time
@@ -314,13 +399,21 @@ package body Traffic is
                   L := (W, Seg + 1, -1);
                end if;
                Segment (L, P, Q, Len);
+               --  (the ring road's segments are long: in a jam anywhere along
+               --  them, else in the middle)
+               Jam_Spawn := Rush > 0.2 and then Is_Peri (W);
+               At_T := (if Jam_Spawn then (0.1 + 0.8 * Rnd) * Len else Len / 2.0);
+               SX := P.X + (Q.X - P.X) * At_T / Float'Max (Len, 0.01);
+               SZ := P.Z + (Q.Z - P.Z) * At_T / Float'Max (Len, 0.01);
                declare
-                  DX : constant Float := (P.X + Q.X) / 2.0 - Focus_X;
-                  DZ : constant Float := (P.Z + Q.Z) / 2.0 - Focus_Z;
+                  DX : constant Float := SX - Focus_X;
+                  DZ : constant Float := SZ - Focus_Z;
                   D  : constant Float := Sqrt (DX * DX + DZ * DZ);
                begin
                   if Len < 4.0 or else D < Near or else D > Spawn_Far or else Is_Closed (L) then
                      Ok := False;
+                  elsif Peri_Near and then Rush > 0.2 and then not Is_Peri (W) and then Rnd < 0.9 * Rush then
+                     Ok := False;   --  at rush hour the ring road is where they all are
                   elsif Near > 20.0 and then D < 160.0
                     and then (DX * Sin (Focus_Heading) - DZ * Cos (Focus_Heading)) / D > 0.6
                   then
@@ -329,8 +422,8 @@ package body Traffic is
                end;
                if Ok then
                   for O of Agents loop
-                     if O.Active and then (O.X - (P.X + Q.X) / 2.0) ** 2
-                       + (O.Z - (P.Z + Q.Z) / 2.0) ** 2 < 15.0 ** 2
+                     if O.Active and then (O.X - SX) ** 2 + (O.Z - SZ) ** 2
+                       < (if Jam_Spawn then 7.0 else 15.0) ** 2
                      then
                         Ok := False;
                      end if;
@@ -348,13 +441,16 @@ package body Traffic is
                         elsif Snow > 0.3 and then (Ways (W).Width >= 9.0 or else Ways (W).Lanes >= 2)
                           and then (Rnd < 0.15 or else Ada.Environment_Variables.Exists ("PARIS_PLOUGHS"))
                         then Plough
+                        elsif Rush > 0.2 and then Is_Peri (W)
+                        then (if R < 0.1 then Scooter elsif R < 0.3 then Motorbike else Car_Kind)
                         elsif R < 0.12 then Scooter elsif R < 0.2 then Motorbike
                         elsif R < 0.23 then Deux_Chevaux elsif R < 0.245 then DS
                         else Car_Kind);
                   begin
-                     A := (Active => True, Kind => K, Cur => L, T => Len / 2.0,
-                           Speed => 6.0,
-                           Lane_Pick => Pick_Lane,
+                     A := (Active => True, Kind => K, Cur => L, T => At_T,
+                           Speed => (if Jam_Spawn then 2.0 else 6.0),
+                           Lane_Pick => (if Is_Peri (W) then Natural (Float'Floor (Rnd * 3.99))
+                                         else Pick_Lane),
                            Color => (if K = Plough then Vec3'(0.95, 0.45, 0.06)
                                      elsif K = R4 then Seventies (Natural (Float'Floor (Rnd * 5.99)))
                                      elsif K in Deux_Chevaux | DS
@@ -414,8 +510,15 @@ package body Traffic is
       Target : Float := Cruise;
       D      : constant Vec3 := Direction (A.Cur);
       Me     : constant Vec3 := (A.X, 0.0, A.Z);
+      Jam    : constant Boolean := Rush > 0.2 and then Is_Peri (A.Cur.W);
    begin
       Segment (A.Cur, P, Q, Len);
+
+      --  the ring road at rush hour: the cars crawl in the waves of the jam
+      --  (the two-wheelers go on between the lanes)
+      if Jam and then Four_Wheels (A.Kind) then
+         Target := Float'Min (Target, Jam_Speed (Me.X, Me.Z, Time));
+      end if;
 
       --  Slow down before a turn
       if A.Has_Next then
@@ -490,7 +593,10 @@ package body Traffic is
          A.Speed := Float'Max (Target, A.Speed - 8.0 * Dt);
       end if;
 
-      if A.Speed < 0.3 and then not A.Waiting then
+      if Jam then
+         A.Stuck := 0.0;    --  (a jam, not a deadlock: wait in it)
+         A.Jammed := 0.0;
+      elsif A.Speed < 0.3 and then not A.Waiting then
          A.Stuck := A.Stuck + Dt;
          A.Jammed := A.Jammed + Dt;
          if A.Stuck > 7.0 then
@@ -580,6 +686,11 @@ package body Traffic is
       end if;
       if not Primed then
          Ada.Numerics.Float_Random.Reset (Gen, 2026);
+      end if;
+      Peri_Check := Peri_Check - Dt;
+      if Peri_Check <= 0.0 then
+         Peri_Check := 2.0;
+         Peri_Near := Rush > 0.2 and then Peri_Within (Focus_X, Focus_Z, Spawn_Far);
       end if;
       for I in Agents'Range loop
          if Agents (I).Active then

@@ -930,6 +930,22 @@ begin
          if Density_Wait <= 0.0 and then not Race.Active then
             Density_Wait := 5.0;
             Traffic.Set_Density (Config.Get ("traffic", 1.0) * Traffic_Factor (Hour));
+            --  rush hour (the weekday peaks of the curve): the Périphérique
+            --  jams (PARIS_RUSH=1: now, for testing)
+            Traffic.Set_Rush (if Env ("PARIS_RUSH") /= "" then 1.0
+                              else (Traffic_Factor (Hour) - 1.1) / 0.45);
+            if Mode = Driving and then not Walking and then Traffic.Rush_Here (Player.X, Player.Z) then
+               if not Rush_Told then
+                  Rush_Told := True;
+                  Announce := Ada.Strings.Unbounded.To_Unbounded_String
+                    ("Rush hour on the Périphérique: bumper to bumper, and the motorbikes"
+                     & " threading between the lanes");
+                  Announce_Timer := 5.0;
+                  Street_Timer := 1.0;
+               end if;
+            elsif not Traffic.Rush_Here (Player.X, Player.Z, 400.0) then
+               Rush_Told := False;
+            end if;
          end if;
          Hall_B.Update (Dt);
          --  the label of the work you stand before

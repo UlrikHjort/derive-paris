@@ -373,6 +373,15 @@ tables, facing the street as Parisians do.  The waiter comes for your order,
 and brings a coffee; while you sit over it the time goes by faster, the light
 changes and the street goes by.  **Space**, or a step, gets you up again.
 
+### The Périphérique at rush hour
+
+On weekday mornings and evenings, when the city's traffic is at its
+heaviest, the Boulevard Périphérique fills up: the cars crawl bumper to
+bumper on all four lanes, in waves of stop and go that run back along the
+ring, while the motorbikes and scooters ride on the line between the two
+left lanes, threading past at 40 km/h, as Parisians do.  Drive onto it
+then and you are told what you are in for.
+
 ### Pétanque on the Place Dauphine
 
 On the gravel of the Place Dauphine, under its chestnut trees, three old
@@ -691,7 +700,7 @@ OpenStreetMap data.
 
 Debug options for screenshots: `PARIS_SHOT=file.ppm`, `PARIS_SPAWN`,
 `PARIS_CAM`, `PARIS_DRONE`, `PARIS_FLY`, `PARIS_TIME`, `PARIS_RAIN`,
-`PARIS_ZOOM`, `PARIS_TILES`, `PARIS_TELEPORT`, `PARIS_WAV`, `PARIS_COMPASS_PNG`, `PARIS_HELP_PNG`, `PARIS_LIST_PNG`, `PARIS_RECORD`, `PARIS_DATE`, `PARIS_FIREWORKS`, `PARIS_STRIKE`, `PARIS_SANTA`, `PARIS_GHOST`, `PARIS_UFO`, `PARIS_PEAL`, `PARIS_FREEZE`, `PARIS_SURPRISE`, `PARIS_WALK`, `PARIS_ORBIT`, `PARIS_SHOT_PNG` (with the overlays), `PARIS_BURNOUT`, `PARIS_NOWHEEL`, `PARIS_NAV`, `PARIS_MAP_PNG`, `PARIS_PROFILE`, `PARIS_SEAT` (by the nearest terrace chair), `PARIS_FINAL` (the plane on a short final into Issy), `PARIS_FOOT` (on foot at "lat lon heading"), `PARIS_HOLD` ("from to space|w", keys held; `PARIS_FOOT` also moves a Vélib' from `PARIS_VELIB` there) (see `src/game/game.adb`).
+`PARIS_ZOOM`, `PARIS_TILES`, `PARIS_TELEPORT`, `PARIS_WAV`, `PARIS_COMPASS_PNG`, `PARIS_HELP_PNG`, `PARIS_LIST_PNG`, `PARIS_RECORD`, `PARIS_DATE`, `PARIS_FIREWORKS`, `PARIS_STRIKE`, `PARIS_SANTA`, `PARIS_GHOST`, `PARIS_UFO`, `PARIS_PEAL`, `PARIS_FREEZE`, `PARIS_SURPRISE`, `PARIS_WALK`, `PARIS_ORBIT`, `PARIS_SHOT_PNG` (with the overlays), `PARIS_BURNOUT`, `PARIS_NOWHEEL`, `PARIS_NAV`, `PARIS_MAP_PNG`, `PARIS_PROFILE`, `PARIS_SEAT` (by the nearest terrace chair), `PARIS_FINAL` (the plane on a short final into Issy), `PARIS_RUSH` (rush hour on the Périphérique now), `PARIS_FOOT` (on foot at "lat lon heading"), `PARIS_HOLD` ("from to space|w", keys held; `PARIS_FOOT` also moves a Vélib' from `PARIS_VELIB` there) (see `src/game/game.adb`).
 
 ## License
 
