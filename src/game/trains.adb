@@ -2,6 +2,7 @@
 --  Copyright (c) 2026 Ulrik Hørlyk Hjort
 --  SPDX-License-Identifier: MIT
 --
+with System;
 with Ada.Directories;
 with Ada.Environment_Variables;
 with Ada.Numerics;
@@ -272,8 +273,27 @@ package body Trains is
    --  The metro: out of its tunnel, a stop at each station, into the
    --  tunnel at the other end; then, unseen, back to the start for its
    --  next run (the other track is the other way)
+   --  Do these two run on the same track (the two of a metro track)?
+   function Same_Track (A, B : Train) return Boolean is
+     (A.Kind = Metro and then B.Kind = Metro and then A.Station = B.Station and then A.N = B.N
+      and then A.N > 0 and then A.Pts (1) = B.Pts (1));
+
    procedure Run_Metro (T : in out Train; Dt : Float) is
       L : constant Float := Train_Length (T);
+      --  the back of the train ahead on this track, out on the line (it
+      --  keeps its distance)
+      function Ahead return Float is
+         Back : Float := Float'Last;
+      begin
+         for O of All_Trains (1 .. Count) loop
+            if System."/=" (O'Address, T'Address) and then Same_Track (O, T) and then O.Phase = Out_Bound
+              and then O.Front > T.Front
+            then
+               Back := Float'Min (Back, O.Front - Train_Length (O));
+            end if;
+         end loop;
+         return Back;
+      end Ahead;
    begin
       case T.Phase is
          when Waiting =>
@@ -295,10 +315,19 @@ package body Trains is
                Target : Float := Float'Last;
             begin
                for I in 1 .. T.N_Stops loop
-                  if T.Stops (I) + L / 2.0 > T.Front + 0.5 then
+                  --  (still ahead: within the last few centimetres, too, or
+                  --  it would never quite come to a stop)
+                  if T.Stops (I) + L / 2.0 > T.Front + 0.01 then
                      Target := Float'Min (Target, T.Stops (I) + L / 2.0);
                   end if;
                end loop;
+               declare
+                  Back : constant Float := Ahead;
+               begin
+                  if Back < Float'Last then
+                     Target := Float'Min (Target, Float'Max (T.Front, Back - 40.0));
+                  end if;
+               end;
                declare
                   Left  : constant Float := Target - T.Front;
                   Limit : constant Float :=
@@ -351,7 +380,9 @@ package body Trains is
             Ada.Text_IO.Put_Line ("train " & T.Station & " " & T.Phase'Image & " front" & Integer (T.Front)'Image
               & " of" & Integer (Line_Length (T))'Image & " v" & Integer (T.Speed)'Image
               & " at" & Integer (At_Distance (T, T.Front).X)'Image & Integer (At_Distance (T, T.Front).Y)'Image
-              & Integer (At_Distance (T, T.Front).Z)'Image);
+              & Integer (At_Distance (T, T.Front).Z)'Image
+              & " timer" & Integer (T.Timer)'Image
+              & (if T.N_Stops > 0 then " stops" & T.N_Stops'Image & " first" & Integer (T.Stops (1))'Image else ""));
          end loop;
       end if;
       for I in 1 .. Count loop
@@ -584,9 +615,11 @@ package body Trains is
 
    procedure Leave_Now is
    begin
-      for T of All_Trains (1 .. Count) loop
-         if T.Phase = Waiting then
-            T.Timer := 0.0;
+      for I in 1 .. Count loop
+         if All_Trains (I).Phase = Waiting then
+            --  (the second of a metro track's two a few minutes after)
+            All_Trains (I).Timer :=
+              (if I > 1 and then Same_Track (All_Trains (I - 1), All_Trains (I)) then 150.0 else 0.0);
          end if;
       end loop;
    end Leave_Now;
@@ -713,6 +746,12 @@ package body Trains is
                   --  (not at the last station: it goes no further)
                   if S > 0 and then S < T.N_Stops and then Near_Stop (T, X, Z, Feet) = S then
                      return I;
+                  --  (and at its first station, waiting to set off)
+                  elsif T.Phase = Waiting and then T.Timer > 3.0 and then T.N_Stops > 1
+                    and then abs (T.Stops (1) + Train_Length (T) / 2.0 - T.Front) < 1.0
+                    and then Near_Stop (T, X, Z, Feet) = 1
+                  then
+                     return I;
                   end if;
                end;
             elsif T.Phase = Waiting and then T.Timer > 3.0 and then Inside (T, X, Z, Feet, 2.0) then
@@ -738,8 +777,9 @@ package body Trains is
    procedure Ride_Eye (Id : Positive; X, Z, Floor_Y, Heading : out Float) is
       T : Train renames All_Trains (Id);
       --  at the windscreen, the nose just behind you (inside the cab's
-      --  box you would see its walls); the front leads either way
-      Lead : constant Float := T.Front + 0.3 * T.Dir;
+      --  box you would see its walls); the front leads either way, and at
+      --  speed a little more (the train moves on after the eye is placed)
+      Lead : constant Float := T.Front + (0.3 + 0.1 * abs T.Speed) * T.Dir;
       Back : constant Float := Lead - T.Dir * 4.0;
       P : constant Vec3 := At_Distance (T, Lead);
       Q : constant Vec3 := At_Distance (T, Back);
