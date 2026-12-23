@@ -471,6 +471,21 @@ lower 10 m are stretched.  Over the Seine it marks the band to fly in to
 pass under the bridges, 0.5 to 4 m above the water: the pointer is green
 inside it, red just above it, where the bridges are.
 
+### Landing at Issy-les-Moulineaux
+
+Just outside the Périphérique in the southwest, the Paris heliport at
+Issy-les-Moulineaux is the old *champ de manœuvres* where the early
+aviators flew: there, on the 13th of January 1908, Henri Farman flew the
+first kilometre round a closed circuit, in a Voisin biplane.  Its pad,
+with its white ring and H and an orange windsock, is in the middle of the
+grass.  Coming in low you are told so; throttle back, come down slow
+(under about 150 km/h), wings level and not diving, and the plane touches
+down on its wheels and rolls out on the grass (left and right steer it,
+W opens the throttle and the nose lifts you off again).  Too fast, too
+steep, or off the end of the grass at speed, and it is a crash.  Once you
+have stopped, the field's story is told, and then you are back in the car
+beside it.
+
 ### Streets closed
 
 Here and there a street is closed for roadworks: barriers, the
@@ -661,7 +676,7 @@ OpenStreetMap data.
 
 Debug options for screenshots: `PARIS_SHOT=file.ppm`, `PARIS_SPAWN`,
 `PARIS_CAM`, `PARIS_DRONE`, `PARIS_FLY`, `PARIS_TIME`, `PARIS_RAIN`,
-`PARIS_ZOOM`, `PARIS_TILES`, `PARIS_TELEPORT`, `PARIS_WAV`, `PARIS_COMPASS_PNG`, `PARIS_HELP_PNG`, `PARIS_LIST_PNG`, `PARIS_RECORD`, `PARIS_DATE`, `PARIS_FIREWORKS`, `PARIS_STRIKE`, `PARIS_SANTA`, `PARIS_GHOST`, `PARIS_UFO`, `PARIS_PEAL`, `PARIS_FREEZE`, `PARIS_SURPRISE`, `PARIS_WALK`, `PARIS_ORBIT`, `PARIS_SHOT_PNG` (with the overlays), `PARIS_BURNOUT`, `PARIS_NOWHEEL`, `PARIS_NAV`, `PARIS_MAP_PNG`, `PARIS_PROFILE`, `PARIS_SEAT` (by the nearest terrace chair), `PARIS_FOOT` (on foot at "lat lon heading"), `PARIS_HOLD` ("from to space|w", keys held; `PARIS_FOOT` also moves a Vélib' from `PARIS_VELIB` there) (see `src/game/game.adb`).
+`PARIS_ZOOM`, `PARIS_TILES`, `PARIS_TELEPORT`, `PARIS_WAV`, `PARIS_COMPASS_PNG`, `PARIS_HELP_PNG`, `PARIS_LIST_PNG`, `PARIS_RECORD`, `PARIS_DATE`, `PARIS_FIREWORKS`, `PARIS_STRIKE`, `PARIS_SANTA`, `PARIS_GHOST`, `PARIS_UFO`, `PARIS_PEAL`, `PARIS_FREEZE`, `PARIS_SURPRISE`, `PARIS_WALK`, `PARIS_ORBIT`, `PARIS_SHOT_PNG` (with the overlays), `PARIS_BURNOUT`, `PARIS_NOWHEEL`, `PARIS_NAV`, `PARIS_MAP_PNG`, `PARIS_PROFILE`, `PARIS_SEAT` (by the nearest terrace chair), `PARIS_FINAL` (the plane on a short final into Issy), `PARIS_FOOT` (on foot at "lat lon heading"), `PARIS_HOLD` ("from to space|w", keys held; `PARIS_FOOT` also moves a Vélib' from `PARIS_VELIB` there) (see `src/game/game.adb`).
 
 ## License
 

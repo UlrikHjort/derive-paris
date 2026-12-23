@@ -84,6 +84,7 @@ begin
           & "  left / right     bank" & LF
           & "  mouse wheel, +/-  zoom" & LF
           & "  F                land and drive" & LF
+          & "  (at Issy-les-Moulineaux: come down slow and level on the grass, and land)" & LF
           & "  Tab              autopilot to the GPS's destination, and circle there" & LF
           & "  Shift+Tab        circle where you are" & LF
           & "  R                restart the plane" & LF & LF)

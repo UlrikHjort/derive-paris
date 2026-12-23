@@ -28,13 +28,24 @@ package Plane is
       Throttle : Float := 0.6;   --  0 .. 1
       Prop     : Float := 0.0;   --  propeller angle
       Crashed  : Float := 0.0;   --  seconds left of the crash pause
+      Rolling  : Boolean := False;   --  down on the field at Issy, its wheels on the grass
+      Landed   : Boolean := False;   --  and come to a stop there
    end record;
 
    procedure Start (S : out State; X, Z, Heading : Float);
    --  Airborne at 120 m over (X, Z)
 
    procedure Update (S : in out State; C : Controls; Dt : Float);
-   --  Fly, and crash into the ground or buildings (then restart above)
+   --  Fly, and crash into the ground or buildings (then restart above); on
+   --  the field at Issy-les-Moulineaux, come down gently and you land
+
+   procedure Field (X, Z : out Float);
+   --  The helipad at Issy-les-Moulineaux, on the old flying field
+
+   function Over_Field (X, Z : Float) return Boolean;
+
+   procedure Draw_Field (Model_Loc : GL.GLint; Cam : Math3D.Vec3);
+   --  Its pad and windsock (sets the model matrix uniform)
 
    function Forward (S : State) return Math3D.Vec3;
    function Model_Matrix (S : State) return Math3D.Mat4;

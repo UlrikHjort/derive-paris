@@ -107,6 +107,23 @@ begin
          end if;
       end;
    end if;
+   --  PARIS_FINAL=1: in the plane on a short final into Issy at frame 60
+   --  (testing)
+   if Ready and then Frame_Number = 60 and then Env ("PARIS_FINAL") /= "" then
+      declare
+         FX, FZ : Float;
+      begin
+         if Mode = Driving then
+            Toggle_Flight;
+         end if;
+         Plane.Field (FX, FZ);
+         Plane.Start (Aircraft, FX - 70.0, FZ, Ada.Numerics.Pi / 2.0);
+         Aircraft.Pos.Y := Terrain.Height (FX - 70.0, FZ) + 3.5;
+         Aircraft.Pitch := -0.06;
+         Aircraft.Speed := 30.0;
+         Aircraft.Throttle := 0.1;
+      end;
+   end if;
    --  PARIS_TOGGLE_FLIGHT=<frame>: press F then (testing)
    if Ready and then Env ("PARIS_TOGGLE_FLIGHT") /= ""
      and then (Frame_Number = Integer'Value (Env ("PARIS_TOGGLE_FLIGHT"))
@@ -625,6 +642,8 @@ begin
                         Keys.Space := On;
                      elsif K = "w" then
                         Keys.W := On;
+                     elsif K = "up" then
+                        Keys.Up := On;
                      end if;
                   end if;
                end;
@@ -847,9 +866,43 @@ begin
                      Before : constant Vec3 := Aircraft.Pos;
                   begin
                      Plane.Update (Aircraft, (if Auto_On then Auto_Controls else Input), Dt / Float (Steps));
-                     Stunts.Update (Before, Aircraft.Pos, Flying => Aircraft.Crashed <= 0.0);
+                     Stunts.Update (Before, Aircraft.Pos, Flying => Aircraft.Crashed <= 0.0 and then not Aircraft.Rolling);
                   end;
                end loop;
+               --  the old flying field at Issy-les-Moulineaux: land there
+               declare
+                  FX, FZ : Float;
+               begin
+                  Plane.Field (FX, FZ);
+                  if not Field_Hinted and then not Aircraft.Rolling
+                    and then (Aircraft.Pos.X - FX) ** 2 + (Aircraft.Pos.Z - FZ) ** 2 < 900.0 ** 2
+                    and then Aircraft.Pos.Y - Terrain.Height (FX, FZ) < 250.0
+                  then
+                     Field_Hinted := True;
+                     Announce := Ada.Strings.Unbounded.To_Unbounded_String
+                       ("The field at Issy-les-Moulineaux ahead: throttle back (S), come in slow, low and level, and land by the H");
+                     Announce_Timer := 6.0;
+                     Street_Timer := 1.0;
+                  elsif (Aircraft.Pos.X - FX) ** 2 + (Aircraft.Pos.Z - FZ) ** 2 > 1500.0 ** 2 then
+                     Field_Hinted := False;
+                  end if;
+                  if Aircraft.Landed then
+                     if Landed_Time = 0.0 then
+                        Announce := Ada.Strings.Unbounded.To_Unbounded_String
+                          ("Landed at Issy!  On this field, on 13 January 1908, Henri Farman flew the first"
+                           & " kilometre round a closed circuit, in a Voisin biplane");
+                        Announce_Timer := 8.0;
+                        Street_Timer := 1.0;
+                     end if;
+                     Landed_Time := Landed_Time + Dt;
+                     if Landed_Time > 8.0 then
+                        Landed_Time := 0.0;
+                        Toggle_Flight;   --  (the car waits by the field)
+                     end if;
+                  else
+                     Landed_Time := 0.0;
+                  end if;
+               end;
             end;
             declare
                News : constant String := Stunts.News;

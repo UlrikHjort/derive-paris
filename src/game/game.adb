@@ -408,6 +408,10 @@ package body Game is
    Bed_Y       : Float := 0.0;
    Bed_Hinted  : Boolean := False;
    Bed_Station : Natural := 0;   --  the old station we are by (Ceinture_Stations)
+   --  Landing at Issy (Plane.Field): told about it, and how long since it
+   --  stopped there
+   Field_Hinted : Boolean := False;
+   Landed_Time  : Float := 0.0;
    --  At a café terrace's table (Street_Life.Nearest_Seat)
    On_Chair     : Boolean := False;
    Chair_Time   : Float := 0.0;    --  seconds sat there
