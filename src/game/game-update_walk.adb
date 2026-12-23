@@ -383,7 +383,7 @@ begin
             if DX /= 0.0 or else DZ /= 0.0 then
                Petanque.Leave;
                Boule_Turn := False;
-               Say_It ("You leave the game - Lucien: « À la prochaine ! »", 3.0);
+               Say_It ("You leave the game - " & Petanque.Partner & ": « À la prochaine ! »", 3.0);
             else
                declare
                   X, Z, Yaw : Float;
@@ -450,7 +450,7 @@ begin
                return;
             elsif not Boule_Hinted then
                Boule_Hinted := True;
-               Say_It ("Old men playing pétanque under the chestnut trees (Space: ask to join)", 4.0);
+               Say_It (Petanque.Hint, 4.0);
             end if;
          elsif not Petanque.Near_Circle (Walk_X, Walk_Z, 12.0) then
             Boule_Hinted := False;

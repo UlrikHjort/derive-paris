@@ -65,7 +65,7 @@ begin
           & "  Space            under the Panthéon's portico (10:00-18:00): go in" & LF
           & "  Space            at a stall of the Puces de Saint-Ouen (Sat-Mon): ask the price;" & LF
           & "                   then Space to make your offer as it swings" & LF
-          & "  Space            by the pétanque on the Place Dauphine (afternoons): join in;" & LF
+          & "  Space            by the pétanque (Place Dauphine, Arènes de Lutèce; afternoons): join in;" & LF
           & "                   your turn: aim by looking, hold Space for the swing" & LF
           & "  Esc              free the mouse (click to look again)" & LF
           & "  Q                back into the car (from anywhere)" & LF & LF

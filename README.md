@@ -408,7 +408,7 @@ ring, while the motorbikes and scooters ride on the line between the two
 left lanes, threading past at 40 km/h, as Parisians do.  Drive onto it
 then and you are told what you are in for.
 
-### Pétanque on the Place Dauphine
+### Pétanque on the Place Dauphine, and in the Arènes de Lutèce
 
 On the gravel of the Place Dauphine, under its chestnut trees, three old
 men in caps play pétanque in the afternoon until dusk (not in the rain):
@@ -422,6 +422,12 @@ boule lying too close to the cochonnet; past the end or the sides of the
 piste a boule is out of play.  At the end of each mène the side with the
 nearest boule scores a point for each of its boules nearer than the other
 side's best.  Walk off to leave the game.
+
+There is a second game on the sand of the Arènes de Lutèce, the Roman
+arena behind the Rue Monge: Dédé and Momo against Paulo, who takes you
+on.  Your record against each pair is kept between visits (in
+`~/.derive_petanque`) and told when you join; the losers buy the round
+at the café, as is only right.
 
 ### Up in the balloon
 

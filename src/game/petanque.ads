@@ -4,7 +4,9 @@
 --
 --  Pétanque on the gravel of the Place Dauphine: three old men in caps play
 --  there in the afternoon, Marcel and Jojo against Lucien, and you can make
---  up Lucien's side.  Each throws two boules from the circle at the
+--  up Lucien's side; and on the sand of the Arènes de Lutèce, Dédé and Momo
+--  against Paulo.  Your record against each pair is kept between visits
+--  (~/.derive_petanque); the losers buy the round.  Each throws two boules from the circle at the
 --  cochonnet; the side with the boule nearest it scores a point for each of
 --  its boules nearer than the other side's best; first to 13.
 
@@ -17,6 +19,9 @@ package Petanque is
    --  They are out playing (afternoons until dusk, in the dry)
 
    function Near_Circle (X, Z : Float; Reach : Float := 7.0) return Boolean;
+
+   function Partner return String;   --  your side's old man, here
+   function Hint return String;
 
    procedure Join;
    procedure Leave;

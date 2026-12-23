@@ -2,9 +2,12 @@
 --  Copyright (c) 2026 Ulrik Hørlyk Hjort
 --  SPDX-License-Identifier: MIT
 --
+with Ada.Environment_Variables;
 with Ada.Numerics;
 with Ada.Numerics.Elementary_Functions;
 with Ada.Numerics.Float_Random;
+with Ada.Strings.Fixed;
+with Ada.Text_IO;
 
 with Almanac;
 with Figures;
@@ -19,19 +22,48 @@ package body Petanque is
 
    Pi : constant := Ada.Numerics.Pi;
 
-   --  The gravel of the Place Dauphine, a triangle: its point by the Pont
-   --  Neuf, its base by the Palais de Justice.  The piste runs down its
-   --  middle, the circle a third of the way along.
-   Apex_X : constant Float := (2.34198 - 2.3522) * 73_260.0;
-   Apex_Z : constant Float := -(48.85679 - 48.8566) * 111_320.0;
-   Base_X : constant Float := (2.34291 - 2.3522) * 73_260.0;
-   Base_Z : constant Float := -(48.85638 - 48.8566) * 111_320.0;
-   Len    : constant Float := Sqrt ((Base_X - Apex_X) ** 2 + (Base_Z - Apex_Z) ** 2);
-   Dir    : constant Vec3 := ((Base_X - Apex_X) / Len, 0.0, (Base_Z - Apex_Z) / Len);
-   Side   : constant Vec3 := (-Dir.Z, 0.0, Dir.X);   --  to the right, looking down the piste
-   C_X    : constant Float := Apex_X + 0.3 * Len * Dir.X;
-   C_Z    : constant Float := Apex_Z + 0.3 * Len * Dir.Z;
-   Piste_Yaw : constant Float := Arctan (Dir.X, -Dir.Z);
+   --  Two pistes.  The gravel of the Place Dauphine, a triangle: its point
+   --  by the Pont Neuf, its base by the Palais de Justice; the piste runs
+   --  down its middle.  And the sand of the Arènes de Lutèce, the Roman
+   --  arena, across from the west to the stage.  The circle is a third of
+   --  the way along.
+   type Site is (Dauphine, Arenes);
+   type Ends is record
+      Apex_Lat, Apex_Lon, Base_Lat, Base_Lon : Float;
+   end record;
+   Pistes : constant array (Site) of Ends :=
+     (Dauphine => (48.85679, 2.34198, 48.85638, 2.34291),
+      Arenes   => (48.84505, 2.352625, 48.84505, 2.353075));
+   At_Site : Site := Dauphine;
+   Apex_X, Apex_Z, Len : Float := 0.0;
+   Dir, Side : Vec3 := (0.0, 0.0, 0.0);   --  Side: to the right, looking down the piste
+   C_X, C_Z, Piste_Yaw : Float := 0.0;
+
+   procedure Set_Site (S : Site) is
+      E : Ends renames Pistes (S);
+      Base_X : constant Float := (E.Base_Lon - 2.3522) * 73_260.0;
+      Base_Z : constant Float := -(E.Base_Lat - 48.8566) * 111_320.0;
+   begin
+      At_Site := S;
+      Apex_X := (E.Apex_Lon - 2.3522) * 73_260.0;
+      Apex_Z := -(E.Apex_Lat - 48.8566) * 111_320.0;
+      Len := Sqrt ((Base_X - Apex_X) ** 2 + (Base_Z - Apex_Z) ** 2);
+      Dir := ((Base_X - Apex_X) / Len, 0.0, (Base_Z - Apex_Z) / Len);
+      Side := (-Dir.Z, 0.0, Dir.X);
+      C_X := Apex_X + 0.3 * Len * Dir.X;
+      C_Z := Apex_Z + 0.3 * Len * Dir.Z;
+      Piste_Yaw := Arctan (Dir.X, -Dir.Z);
+   end Set_Site;
+
+   function Circle_Of (S : Site) return Vec3 is
+      E : Ends renames Pistes (S);
+      AX : constant Float := (E.Apex_Lon - 2.3522) * 73_260.0;
+      AZ : constant Float := -(E.Apex_Lat - 48.8566) * 111_320.0;
+      BX : constant Float := (E.Base_Lon - 2.3522) * 73_260.0;
+      BZ : constant Float := -(E.Base_Lat - 48.8566) * 111_320.0;
+   begin
+      return (AX + 0.3 * (BX - AX), 0.0, AZ + 0.3 * (BZ - AZ));
+   end Circle_Of;
 
    Seen  : constant := 150.0;   --  drawn and played this near
    Decel : constant := 1.6;     --  rolling on the gravel, m/s²
@@ -101,15 +133,89 @@ package body Petanque is
       Msg_Len := 0;
    end Message;
 
+   --  (at the Arènes it is Dédé and Momo against Paulo)
    function Name (M : Man) return String is
      (case M is
-         when Marcel => "Marcel", when Jojo => "Jojo", when Lucien => "Lucien",
+         when Marcel => (if At_Site = Arenes then "Dédé" else "Marcel"),
+         when Jojo => (if At_Site = Arenes then "Momo" else "Jojo"),
+         when Lucien => (if At_Site = Arenes then "Paulo" else "Lucien"),
          when You => "You", when Nobody => "");
+
+   function Them return String is (Name (Marcel) & " and " & Name (Jojo));
 
    function Team_Name (T : Team) return String is
      (case T is
-         when Theirs => "Marcel and Jojo",
-         when Ours => (if Is_Joined then "you and Lucien" else "Lucien"));
+         when Theirs => Them,
+         when Ours => (if Is_Joined then "you and " & Name (Lucien) else Name (Lucien)));
+
+   function Partner return String is (Name (Lucien));
+   function Hint return String is
+     (if At_Site = Arenes
+      then "Pétanque on the sand of the Roman arena (Space: ask to join)"
+      else "Old men playing pétanque under the chestnut trees (Space: ask to join)");
+
+   ---------------------------------------------------------------------------
+   --  Your record against each pair, and the rounds bought at the café
+   --  after (kept in ~/.derive_petanque)
+   ---------------------------------------------------------------------------
+
+   type Tally is record
+      Won, Lost : Natural := 0;
+   end record;
+   Record_Of : array (Site) of Tally;
+   Record_Read : Boolean := False;
+
+   function Record_File return String is
+     (Ada.Environment_Variables.Value ("HOME", ".") & "/.derive_petanque");
+
+   procedure Read_Record is
+      F : Ada.Text_IO.File_Type;
+   begin
+      Record_Read := True;
+      Ada.Text_IO.Open (F, Ada.Text_IO.In_File, Record_File);
+      while not Ada.Text_IO.End_Of_File (F) loop
+         declare
+            L : constant String := Ada.Text_IO.Get_Line (F);
+            S1 : constant Natural := Ada.Strings.Fixed.Index (L, " ");
+            S2 : constant Natural := (if S1 = 0 then 0 else Ada.Strings.Fixed.Index (L (S1 + 1 .. L'Last), " "));
+         begin
+            if S2 > 0 then
+               Record_Of (Site'Value (L (L'First .. S1 - 1))) :=
+                 (Won => Natural'Value (L (S1 + 1 .. S2 - 1)), Lost => Natural'Value (L (S2 + 1 .. L'Last)));
+            end if;
+         exception
+            when Constraint_Error => null;
+         end;
+      end loop;
+      Ada.Text_IO.Close (F);
+   exception
+      when others =>
+         if Ada.Text_IO.Is_Open (F) then
+            Ada.Text_IO.Close (F);
+         end if;
+   end Read_Record;
+
+   procedure Write_Record is
+      F : Ada.Text_IO.File_Type;
+   begin
+      Ada.Text_IO.Create (F, Ada.Text_IO.Out_File, Record_File);
+      for S in Site loop
+         Ada.Text_IO.Put_Line (F, Site'Image (S) & Natural'Image (Record_Of (S).Won)
+                               & Natural'Image (Record_Of (S).Lost));
+      end loop;
+      Ada.Text_IO.Close (F);
+   exception
+      when others => null;
+   end Write_Record;
+
+   function Record_Line return String is
+      T : constant Tally := Record_Of (At_Site);
+   begin
+      if T.Won + T.Lost = 0 then
+         return "";
+      end if;
+      return "  (Against them so far:" & Natural'Image (T.Won) & " won," & Natural'Image (T.Lost) & " lost)";
+   end Record_Line;
 
    function Thrower_Of (N : Index) return Man is
    begin
@@ -223,8 +329,11 @@ package body Petanque is
    begin
       Is_Joined := True;
       New_Game;
-      Say ("Lucien: « Vous jouez ?  Allez, avec moi ! »  A new game: you and Lucien against Marcel"
-           & " and Jojo, two boules each, first to 13");
+      if not Record_Read then
+         Read_Record;
+      end if;
+      Say (Name (Lucien) & ": « Vous jouez ?  Allez, avec moi ! »  A new game: you and " & Name (Lucien)
+           & " against " & Them & ", two boules each, first to 13" & Record_Line);
    end Join;
 
    procedure Leave is
@@ -418,7 +527,7 @@ package body Petanque is
       A : constant String := Natural'Image (Score (Ours));
       B : constant String := Natural'Image (Score (Theirs));
    begin
-      return (if Is_Joined then "you and Lucien" else "Lucien") & A & ", Marcel and Jojo" & B;
+      return Team_Name (Ours) & A & ", " & Them & B;
    end Score_Line;
 
    --  How the last boule lies, once it has stopped
@@ -443,12 +552,12 @@ package body Petanque is
                else Cm (Dist (Balls (N).P, Balls (0).P)) & " from the cochonnet");
             Point : constant String :=
               (if D_Theirs = Float'Last and then D_Ours = Float'Last then ""
-               elsif D_Ours < D_Theirs then (if Is_Joined then " - the point is yours" else " - Lucien's point")
-               else " - Marcel and Jojo have the point");
+               elsif D_Ours < D_Theirs then (if Is_Joined then " - the point is yours" else " - " & Name (Lucien) & "'s point")
+               else " - " & Them & " have the point");
             Cheer : constant String :=
               (if Thrower_Of (N) = You and then D_Ours < D_Theirs and then not Balls (N).Dead
-                 and then Dist (Balls (N).P, Balls (0).P) < 0.25 then "  Lucien: « Joli ! »"
-               elsif Thrower_Of (N) = You and then Balls (N).Dead then "  Lucien: « Aïe... »"
+                 and then Dist (Balls (N).P, Balls (0).P) < 0.25 then "  " & Name (Lucien) & ": « Joli ! »"
+               elsif Thrower_Of (N) = You and then Balls (N).Dead then "  " & Name (Lucien) & ": « Aïe... »"
                else "");
          begin
             Say ((if Who = "You" then "Your boule: " else Who & "'s boule: ") & Lie & Point & Cheer);
@@ -483,12 +592,25 @@ package body Petanque is
       if Score (W) >= Winning then
          Game_Over := True;
          Between := 9.0;
+         --  the losers buy the round at the café after
+         if Is_Joined then
+            if W = Ours then
+               Record_Of (At_Site).Won := Record_Of (At_Site).Won + 1;
+            else
+               Record_Of (At_Site).Lost := Record_Of (At_Site).Lost + 1;
+            end if;
+            Write_Record;
+         end if;
          if W = Ours then
             Say ("Game!" & Natural'Image (Score (Ours)) & " to" & Natural'Image (Score (Theirs))
-                 & " - Lucien: « On a gagné !  Marcel, c'est ta tournée ! »");
+                 & " - " & Name (Lucien) & ": « On a gagné !  " & Name (Marcel) & ", c'est ta tournée ! »"
+                 & "  The losers buy the round: a pastis for you at the café after" & Record_Line);
          else
-            Say ("Marcel and Jojo win," & Natural'Image (Score (Theirs)) & " to"
-                 & Natural'Image (Score (Ours)) & " - Jojo: « Une autre ? »");
+            Say (Them & " win," & Natural'Image (Score (Theirs)) & " to"
+                 & Natural'Image (Score (Ours)) & " - " & Name (Jojo) & ": « Une autre ?  Mais d'abord, "
+                 & (if Is_Joined then "c'est vous qui payez le pastis ! »  You owe the round at the café"
+                    else Name (Lucien) & " paie sa tournée ! »")
+                 & Record_Line);
          end if;
       else
          Between := 5.0;
@@ -539,6 +661,23 @@ package body Petanque is
 
    procedure Update (Dt, Hour, Rain : Float; Cam : Vec3) is
    begin
+      if Len = 0.0 then
+         Set_Site (Dauphine);
+      end if;
+      --  the nearer piste is the one being played (a game left behind
+      --  starts afresh)
+      if not Is_Joined then
+         for S in Site loop
+            declare
+               C : constant Vec3 := Circle_Of (S);
+            begin
+               if S /= At_Site and then (Cam.X - C.X) ** 2 + (Cam.Z - C.Z) ** 2 < Seen ** 2 then
+                  Set_Site (S);
+                  New_Game;
+               end if;
+            end;
+         end loop;
+      end if;
       Near_Now := (Cam.X - C_X) ** 2 + (Cam.Z - C_Z) ** 2 < Seen ** 2;
       if not Near_Now or else not (Is_Joined or else Open (Hour, Rain)) then
          return;
@@ -648,10 +787,16 @@ package body Petanque is
          end if;
          Figures.Person
            (Translation (P) * Rotation_Y (-Yaw),
-            (case M is
-                when Marcel => (0.60, 0.50, 0.36),    --  a beige cardigan
-                when Jojo   => (0.20, 0.24, 0.36),    --  a navy jacket
-                when others => (0.17, 0.30, 0.52)),   --  a blue work jacket
+            (if At_Site = Arenes then
+               (case M is
+                   when Marcel => (0.40, 0.40, 0.42),    --  Dédé, a grey jacket
+                   when Jojo   => (0.25, 0.35, 0.22),    --  Momo, a green cardigan
+                   when others => (0.35, 0.22, 0.12))    --  Paulo, a brown leather jacket
+             else
+               (case M is
+                   when Marcel => (0.60, 0.50, 0.36),    --  a beige cardigan
+                   when Jojo   => (0.20, 0.24, 0.36),    --  a navy jacket
+                   when others => (0.17, 0.30, 0.52))),  --  a blue work jacket
             Old_Skin,
             (case M is
                 when Marcel => (0.30, 0.30, 0.32),
