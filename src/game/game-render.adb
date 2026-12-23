@@ -185,7 +185,14 @@ begin
       World.Cull_To (VP);
       glEnable (GL_SAMPLE_ALPHA_TO_COVERAGE);
       Era.Set_Uniforms (W_Erase, W_Erase_B, W_Erase_N, W_Era);
+      declare
+         T0 : constant Ada.Real_Time.Time := Clock_Now;
+      begin
+         Uniform_Mirror.Use_Copy (City_Mirror);
+         Add (C_Mirror, T0);
+      end;
       World.Draw_Solid;
+      glUseProgram (World_Prog);
       Set (W_Erase_N, Integer'(0));   --  (only the city's tiles are left out)
       Era.Draw (WU.Model, WU.Car_Color, Cam_Pos);
       Street_Life.Draw (WU.Model, WU.Car_Color, Cam_Pos);   --  benches, bins, posters, tags, papers
@@ -202,7 +209,14 @@ begin
       end if;
       glDisable (GL_SAMPLE_ALPHA_TO_COVERAGE);
       Set (WU.Model, Identity);   --  (what was drawn before may have moved it)
+      declare
+         T0 : constant Ada.Real_Time.Time := Clock_Now;
+      begin
+         Uniform_Mirror.Use_Copy (City_Mirror);
+         Add (C_Mirror, T0);
+      end;
       Landscape.Draw;   --  the hills beyond the loaded tiles
+      glUseProgram (World_Prog);
       Set (WU.Model, Car_M);
       Set (WU.Car_Color, (if Taxi.Active then Taxi_Black
                           elsif Night_Bus.Active then Vec3'(0.08, 0.13, 0.32) else Car_Color));
@@ -293,8 +307,14 @@ begin
       Set (Sh_Model, Translation ((0.0, -0.3, 0.0)));
       Set (Sh_Erase_N, Integer'(0));
       World.Draw_Ground_Depth;
-      glUseProgram (World_Prog);
+      declare
+         T0 : constant Ada.Real_Time.Time := Clock_Now;
+      begin
+         Uniform_Mirror.Use_Copy (Ground_Mirror);
+         Add (C_Mirror, T0);
+      end;
       World.Draw_Ground;
+      glUseProgram (World_Prog);
       Tyre_Effects.Draw_Marks (VP, Cam_Pos);
       Beacon.Draw (VP, Cam_Pos, Time, Hour, Night, Rain_Amount);
       Storm.Draw (VP, Cam_Pos);
@@ -361,7 +381,12 @@ begin
       --  the panels, after the photos, films and postcards (which show
       --  the city only) and before a screenshot
       glViewport (0, 0, GLsizei (W), GLsizei (H));
-      Draw_Hud (W, H);
+      declare
+         T0 : constant Ada.Real_Time.Time := Clock_Now;
+      begin
+         Draw_Hud (W, H);
+         Add (C_Hud, T0);
+      end;
       End_Pass (P_Resolve);
    end;
    Fps_Frames := Fps_Frames + 1;

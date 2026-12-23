@@ -11,7 +11,10 @@ package Shaders is
 
    Shader_Error : exception;
 
-   function Load_Program (Vertex_File, Fragment_File : String) return GL.GLuint;
+   function Load_Program (Vertex_File, Fragment_File : String;
+                          Defines : String := "") return GL.GLuint;
+   --  Defines: lines put into the fragment shader after its #version
+   --  line, such as "#define GROUND", for a lean version of a shader
    --  Compile and link; raises Shader_Error with the info log on failure.
 
    function Location (Program : GL.GLuint; Name : String) return GL.GLint;

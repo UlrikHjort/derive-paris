@@ -21,4 +21,8 @@ package Hud_Layer is
    --  of Stride bytes from the top); only the part X0 .. X1 - 1, Y0 .. Y1 - 1
    --  changed (none when empty), the whole when the size is new
 
+   procedure Upload (Data : System.Address; Width, Height, Stride : Natural;
+                     X0, Y0, X1, Y1 : Natural);
+   --  Only send a changed part (as Draw does), to draw later
+
 end Hud_Layer;

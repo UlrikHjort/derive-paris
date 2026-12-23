@@ -16,6 +16,10 @@ begin
    World_Prog := Load_Program ("shaders/world.vert", "shaders/world.frag");
    Sky_Prog := Load_Program ("shaders/sky.vert", "shaders/sky.frag");
    Shadow_Prog := Load_Program ("shaders/shadow.vert", "shaders/shadow.frag");
+   Ground_Prog := Load_Program ("shaders/world.vert", "shaders/world.frag", (if not Ada.Environment_Variables.Exists ("PARIS_FULL") then "#define GROUND" else ""));
+   City_Prog := Load_Program ("shaders/world.vert", "shaders/world.frag", (if not Ada.Environment_Variables.Exists ("PARIS_FULL") then "#define CITY" else ""));
+   Uniform_Mirror.Prepare (Ground_Mirror, World_Prog, Ground_Prog);
+   Uniform_Mirror.Prepare (City_Mirror, World_Prog, City_Prog);
 
    WU := (View_Proj     => Location (World_Prog, "uViewProj"),
           Model         => Location (World_Prog, "uModel"),

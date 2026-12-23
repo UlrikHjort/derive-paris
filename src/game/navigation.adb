@@ -8,6 +8,8 @@ with Ada.Strings.Unbounded;
 
 with Cairo;
 with Cairo.Image_Surface;
+with Cairo.Pattern;
+with Cairo.Surface;
 with Cairo.Png;
 with River;
 with Glib;
@@ -261,12 +263,27 @@ package body Navigation is
 
    Seen_Closings : Natural := 0;
 
+   --  where the small map was last drawn: it is drawn again when you have
+   --  moved or turned by half a pixel on it, and now and then for what
+   --  else may have changed (a route, a closed street)
+   Drawn_X, Drawn_Z, Drawn_H : Float := 1.0E9;
+   Drawn_Wait : Float := 0.0;
+
    procedure Update (X, Z, Heading : Float; Dt : Float; Route_Allowed : Boolean) is
    begin
       Me_X := X;
       Me_Z := Z;
       Me_H := Heading;
-      if Visible then
+      Drawn_Wait := Drawn_Wait - Dt;
+      if Visible
+        and then (Drawn_Wait <= 0.0
+                  or else abs (X - Drawn_X) * Scale > 0.5 or else abs (Z - Drawn_Z) * Scale > 0.5
+                  or else abs (Heading - Drawn_H) > 0.004)
+      then
+         Drawn_X := X;
+         Drawn_Z := Z;
+         Drawn_H := Heading;
+         Drawn_Wait := 0.2;
          Map.Queue_Draw;
       end if;
       --  (all of Paris is a lot to draw: two or four times a second is enough)
@@ -357,6 +374,72 @@ package body Navigation is
    --  Minimap
    ---------------------------------------------------------------------------
 
+   --  The streets round you, north up, drawn once into a picture (cairo
+   --  takes milliseconds to stroke them), which each frame is only turned
+   --  and moved under the map's window; drawn again when you have gone
+   --  some way from its middle, or a street has closed or opened
+   Cache_Reach : constant := 400.0;   --  metres from the middle to an edge
+   Cache_Size  : constant Glib.Gint := Glib.Gint (2.0 * Cache_Reach * Scale);
+   Cache_Off   : constant := 120.0;   --  metres from the middle before it is drawn again
+   Cache       : Cairo.Cairo_Surface := Cairo.Null_Surface;
+   Cache_X, Cache_Z : Float := 0.0;
+   Cache_Closings   : Natural := Natural'Last;
+
+   procedure Draw_Cache is
+      use Cairo;
+      Cr   : Cairo_Context;
+      Half : constant Gdouble := Gdouble (Cache_Size) / 2.0;
+
+      procedure To_Cache (X, Z : Float; SX, SY : out Gdouble) is
+      begin
+         SX := Half + Gdouble ((X - Cache_X) * Scale);
+         SY := Half + Gdouble ((Z - Cache_Z) * Scale);
+      end To_Cache;
+
+      procedure Road (AX, AZ, BX, BZ, Width : Float; Named : Boolean) is
+         X0, Y0, X1, Y1 : Gdouble;
+      begin
+         To_Cache (AX, AZ, X0, Y0);
+         To_Cache (BX, BZ, X1, Y1);
+         Set_Line_Width (Cr, Gdouble (Float'Max (1.5, Width * Scale * (if Named then 1.0 else 0.6))));
+         Move_To (Cr, X0, Y0);
+         Line_To (Cr, X1, Y1);
+         Stroke (Cr);
+      end Road;
+      procedure Roads is new For_Segments_Near (Road);
+
+      procedure Shut (AX, AZ, BX, BZ : Float) is
+         X0, Y0, X1, Y1 : Gdouble;
+      begin
+         To_Cache (AX, AZ, X0, Y0);
+         To_Cache (BX, BZ, X1, Y1);
+         Move_To (Cr, X0, Y0);
+         Line_To (Cr, X1, Y1);
+      end Shut;
+      procedure Shut_Ones is new For_Closed_Near (Shut);
+   begin
+      if Cache = Null_Surface then
+         Cache := Cairo.Image_Surface.Create
+           (Cairo.Image_Surface.Cairo_Format_ARGB32, Cache_Size, Cache_Size);
+      end if;
+      Cache_X := Me_X;
+      Cache_Z := Me_Z;
+      Cache_Closings := Closings;
+      Cr := Create (Cache);
+      Set_Operator (Cr, Cairo_Operator_Clear);
+      Paint (Cr);
+      Set_Operator (Cr, Cairo_Operator_Over);
+      Set_Source_Rgba (Cr, 0.78, 0.78, 0.75, 0.9);
+      Set_Line_Cap (Cr, Cairo_Line_Cap_Round);
+      Roads (Me_X, Me_Z, Cache_Reach * 1.42);
+      Set_Source_Rgba (Cr, 0.9, 0.12, 0.1, 0.95);
+      Set_Line_Width (Cr, Gdouble (Float'Max (4.0, 9.0 * Scale)));
+      Shut_Ones (Me_X, Me_Z, Cache_Reach * 1.42);
+      Stroke (Cr);
+      Destroy (Cr);
+      Cairo.Surface.Flush (Cache);
+   end Draw_Cache;
+
    function Draw
      (Self : access Gtk.Widget.Gtk_Widget_Record'Class;
       Cr   : Cairo.Cairo_Context) return Boolean
@@ -378,29 +461,6 @@ package body Navigation is
          SY := C + Gdouble ((-DX * Sh + DZ * Ch) * Scale);
       end To_Screen;
 
-      procedure Road (AX, AZ, BX, BZ, Width : Float; Named : Boolean) is
-         X0, Y0, X1, Y1 : Gdouble;
-      begin
-         To_Screen (AX, AZ, X0, Y0);
-         To_Screen (BX, BZ, X1, Y1);
-         Set_Line_Width (Cr, Gdouble (Float'Max (1.5, Width * Scale * (if Named then 1.0 else 0.6))));
-         Move_To (Cr, X0, Y0);
-         Line_To (Cr, X1, Y1);
-         Stroke (Cr);
-      end Road;
-
-      procedure Roads is new For_Segments_Near (Road);
-
-      --  closed streets: red over the grey
-      procedure Shut (AX, AZ, BX, BZ : Float) is
-         X0, Y0, X1, Y1 : Gdouble;
-      begin
-         To_Screen (AX, AZ, X0, Y0);
-         To_Screen (BX, BZ, X1, Y1);
-         Move_To (Cr, X0, Y0);
-         Line_To (Cr, X1, Y1);
-      end Shut;
-      procedure Shut_Ones is new Road_Network.For_Closed_Near (Shut);
    begin
       --  round map window
       Arc (Cr, C, C, R, 0.0, 2.0 * Pi);
@@ -408,13 +468,21 @@ package body Navigation is
       Fill_Preserve (Cr);
       Clip (Cr);
 
-      Set_Source_Rgba (Cr, 0.78, 0.78, 0.75, 0.9);
-      Set_Line_Cap (Cr, Cairo_Line_Cap_Round);
-      Roads (Me_X, Me_Z, Float (R) / Scale + 30.0);
-      Set_Source_Rgba (Cr, 0.9, 0.12, 0.1, 0.95);
-      Set_Line_Width (Cr, Gdouble (Float'Max (4.0, 9.0 * Scale)));
-      Shut_Ones (Me_X, Me_Z, Float (R) / Scale + 30.0);
-      Stroke (Cr);
+      --  the streets, from the picture of them
+      if Cache = Null_Surface or else Closings /= Cache_Closings
+        or else abs (Me_X - Cache_X) > Cache_Off or else abs (Me_Z - Cache_Z) > Cache_Off
+      then
+         Draw_Cache;
+      end if;
+      Save (Cr);
+      Translate (Cr, C, C);
+      Rotate (Cr, Gdouble (-Me_H));
+      Set_Source_Surface (Cr, Cache,
+                          -Gdouble (Cache_Size) / 2.0 + Gdouble ((Cache_X - Me_X) * Scale),
+                          -Gdouble (Cache_Size) / 2.0 + Gdouble ((Cache_Z - Me_Z) * Scale));
+      Cairo.Pattern.Set_Filter (Get_Source (Cr), Cairo.Pattern.Cairo_Filter_Bilinear);
+      Paint (Cr);
+      Restore (Cr);
       Set_Source_Rgba (Cr, 0.78, 0.78, 0.75, 0.9);
 
       --  route ahead
