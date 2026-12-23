@@ -270,6 +270,12 @@ begin
       Enter_Room (Rooms.Room_Metro);   --  down into the metro
       return;
    end if;
+   --  a bracelet seller on the Butte has tied one on you: Space pays
+   if Butte.Asking and then Keys.Space and then not Space_Was then
+      Space_Was := True;
+      Butte.Pay;
+      return;
+   end if;
    --  the animals of the Ménagerie, told as you come up to them
    if not In_Room and then not In_Museum and then not In_Hall_B then
       declare

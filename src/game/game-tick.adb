@@ -1180,6 +1180,21 @@ begin
              Snow => Snow_Cover, Listener => Cam_Pos, Heading => Arctan (Look.X, -Look.Z),
              Car_Pos => (Player.X, Player.Ground, Player.Z), Car_Speed => abs Player.Speed,
              Driving => Mode = Driving and then not Visiting, Visiting => Visiting));
+         --  the steps of the Sacré-Cœur
+         Butte.Update (Dt, Hour, Rain_Amount, Cam_Pos, Arctan (Look.X, -Look.Z),
+                       Walking and then not In_Room and then not In_Museum and then not In_Hall_B,
+                       Walk_X, Walk_Z);
+      end;
+      declare
+         Text : String (1 .. 300);
+         Last : Natural;
+      begin
+         Butte.Message (Text, Last);
+         if Last > 0 then
+            Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text (1 .. Last));
+            Announce_Timer := 7.0;
+            Street_Timer := 1.0;
+         end if;
       end;
       if Frame_Number = 100 and then Env ("PARIS_SURPRISE") /= "" then
          Ada.Text_IO.Put_Line (Surprises.Report);

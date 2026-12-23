@@ -373,6 +373,18 @@ tables, facing the street as Parisians do.  The waiter comes for your order,
 and brings a coffee; while you sit over it the time goes by faster, the light
 changes and the street goes by.  **Space**, or a step, gets you up again.
 
+### The steps of the Sacré-Cœur
+
+Below the basilica people sit along the top of the steps looking out
+over Paris: a few by day, more in the evening, and most of all as the
+sun goes down (on the parvis the sunset is told).  A guitarist in a red
+cap plays to them from a few steps down, with the city behind him, his
+case open for coins; walk up and you hear him.  At the foot of the
+steps the bracelet sellers wait with their coloured threads: one walks
+up to you, all friendship, and if you stand still a moment he has knotted
+a bracelet round your wrist and wants five euros.  **Space** pays; or
+walk on.
+
 ### The Jardin des Plantes: the Ménagerie and the Grandes Serres
 
 In the Ménagerie, opened in 1794 and one of the oldest zoos in the

@@ -51,6 +51,7 @@ with Config;
 with Funicular;
 with Gamepad;
 with Garden_Chairs;
+with Butte;
 with Menagerie;
 with Pantheon;
 with Serres;
@@ -3255,9 +3256,9 @@ package body Game is
                        else Float'Max (Float'Max (Float'Max (Surprises.Crowd, Race.Crowd),
                                                   Float'Max (Sky_Life.Crowd (Where), Match.Crowd (Where))),
                                        Scenes.Crowd (Where.X, Where.Z))),   --  the murmur of visitors
-          Busker   => Surprises.Busker,
-          Busker_Level => Surprises.Busker_Level,
-          Busker_Pan => Surprises.Busker_Pan,
+          Busker   => (if Surprises.Busker /= 0 then Surprises.Busker else Butte.Busker),
+          Busker_Level => (if Surprises.Busker /= 0 then Surprises.Busker_Level else Butte.Busker_Level),
+          Busker_Pan => (if Surprises.Busker /= 0 then Surprises.Busker_Pan else Butte.Busker_Pan),
           Alien    => Ufo.Nearness,
           Alien_Pan => Ufo.Pan,
           Jingle_Pan => Sleigh.Pan,
