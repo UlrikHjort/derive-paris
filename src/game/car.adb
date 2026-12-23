@@ -478,6 +478,8 @@ package body Car is
    ---------------------------------------------------------------------------
 
    Models : array (Model_Kind) of Meshes.Mesh;
+   Baguettes  : Meshes.Mesh;        --  in the scooter's crate
+   Crate_Full : Boolean := False;
 
    procedure Create_Mesh is
       use Meshes;
@@ -600,6 +602,9 @@ package body Car is
       end loop;
       Box (-0.3, 0.3, 0.86, 0.9, 0.55, 1.15, Mat_Tyre);                  --  the rack
       Box (-0.3, 0.3, 0.9, 1.3, 0.55, 1.15, 60.0);                       --  the crate
+      Finish (Models (Scooter));
+      --  its baguettes, on the morning round only (Set_Crate_Full)
+      Start;
       for I in 0 .. 3 loop
          for J in 0 .. 2 loop
             declare
@@ -611,7 +616,7 @@ package body Car is
             end;
          end loop;
       end loop;
-      Finish (Models (Scooter));
+      Finish (Baguettes);
 
       --  The Vélib': the mint-green step-through frame, the basket in
       --  front, and you on it in your jacket (paint, matt), trousers and
@@ -697,9 +702,17 @@ package body Car is
 
    function Player_Model return Model_Kind is (Current_Model);
 
+   procedure Set_Crate_Full (Full : Boolean) is
+   begin
+      Crate_Full := Full;
+   end Set_Crate_Full;
+
    procedure Draw is
    begin
       Meshes.Draw (Models (Current_Model));
+      if Current_Model = Scooter and then Crate_Full then
+         Meshes.Draw (Baguettes);
+      end if;
    end Draw;
 
    procedure Draw_Model (M : Model_Kind) is

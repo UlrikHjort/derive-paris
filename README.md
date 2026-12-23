@@ -446,10 +446,19 @@ F2, **Time trials**: runs through Paris against the clock, in the
 traffic: Concorde to the Étoile up the Champs-Élysées, Saint-Sulpice to
 Notre-Dame, the Grands Boulevards from République to the Opéra, a night
 run along the Seine from the Hôtel de Ville to the Eiffel Tower, and up
-to Montmartre.  After a countdown, the GPS takes you from checkpoint to
+to Montmartre, and **rush hour on the Périphérique on the baker's
+scooter**, Porte de la Chapelle to Porte de Clichy, weaving between the
+lanes of the jam (at the end you see how long a car stuck in it would
+have taken).  After a countdown, the GPS takes you from checkpoint to
 checkpoint to the finish; your best time for each is kept in
 `~/.derive_trials`.  Enter at the end runs it again.  The runs are in
-`data/trials.txt`, easy to add to.
+`data/trials.txt`, easy to add to (`vehicle scooter` and `rush` make a
+run on the scooter, in the rush-hour jam).
+
+On **F5**, *your car* can also be **scooter**: then you ride the baker's
+50 cc everywhere (its crate empty), narrow enough to slip between the
+cars where a car would not, and between the lanes of the Périphérique
+jam at rush hour.
 
 ### The morning round
 
@@ -677,7 +686,7 @@ So far: `traffic`, `pedestrians` (1.0 = normal), `volume` (0 .. 1),
 `start_hour`, `time_speed` (game minutes per real second), `compass`,
 `street_names` and `instruments` (yes/no), `date` (`today` or e.g.
 `2026-12-24`), `christmas` and `halloween` (auto/yes/no), `car`
-(`modern`, `2cv`, `ds` or `r4`), and for the wheel `manual_gearbox` (no:
+(`modern`, `2cv`, `ds`, `r4` or `scooter`), and for the wheel `manual_gearbox` (no:
 automatic), `clutch` (no: change gear without the clutch) and
 `force_feedback` (0 .. 1), `steering` (sensitivity) and `wheel_centre`
 (degrees), `home` (`latitude longitude heading`, set with Shift+H in the game), and for the taxi `taxi_police` and `taxi_fines` (1.0 =

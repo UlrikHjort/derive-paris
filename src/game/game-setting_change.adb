@@ -54,9 +54,11 @@ begin
          Set_Graphics (Config.Get ("graphics", "high"));
          Graphics_Changed := True;
       when S_Car =>
-         Config.Set ("car", Next (Config.Get ("car", "modern"), "modern 2cv ds r4"));
-         if Car."=" (Car.Player_Model, Car.Modern) or else Car."=" (Car.Player_Model, Car.Deux_Chevaux)
-           or else Car."=" (Car.Player_Model, Car.DS) or else Car."=" (Car.Player_Model, Car.R4)
+         Config.Set ("car", Next (Config.Get ("car", "modern"), "modern 2cv ds r4 scooter"));
+         if (Car."=" (Car.Player_Model, Car.Modern) or else Car."=" (Car.Player_Model, Car.Deux_Chevaux)
+             or else Car."=" (Car.Player_Model, Car.DS) or else Car."=" (Car.Player_Model, Car.R4)
+             or else Car."=" (Car.Player_Model, Car.Scooter))
+           and then not Rounds.Active and then not Trials.Active
          then
             Car.Set_Player_Model (Usual_Model);   --  (not while on the scooter, the bus...)
          end if;

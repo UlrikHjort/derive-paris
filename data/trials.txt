@@ -36,3 +36,12 @@ name Up to Montmartre: Pigalle to the Place du Tertre
 start 48.882080 2.337680
 via 48.884300 2.339400
 finish 48.886500 2.340800
+[trial]
+name Rush hour on the Périphérique, on the scooter: Porte de la Chapelle to Porte de Clichy
+hour 9
+vehicle scooter
+rush
+start 48.900906 2.360056
+via 48.901051 2.344491
+via 48.900732 2.328899
+finish 48.896428 2.309492

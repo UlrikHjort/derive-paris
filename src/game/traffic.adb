@@ -725,7 +725,11 @@ package body Traffic is
    end Update;
 
    procedure Collide_Player (Player : in out Car.State) is
-      Offsets : constant array (1 .. 2) of Float := (1.15, -1.15);
+      use type Car.Model_Kind;
+      --  on the scooter or a Vélib' you are narrow: you slip between them
+      Narrow  : constant Boolean := Car.Player_Model = Car.Scooter or else Car.Player_Model = Car.Velib;
+      Offsets : constant array (1 .. 2) of Float :=
+        (if Narrow then (0.6, -0.6) else (1.15, -1.15));
    begin
       if not Loaded then
          return;
@@ -735,7 +739,9 @@ package body Traffic is
             for PO of Offsets loop
                for AO of Offsets loop
                   declare
-                     Reach : constant Float := (if Four_Wheels (A.Kind) then 2.0 else 1.6);
+                     Reach : constant Float :=
+                       (if Narrow then (if Four_Wheels (A.Kind) then 1.3 else 0.9)
+                        elsif Four_Wheels (A.Kind) then 2.0 else 1.6);
                      Off   : constant Float := (if Four_Wheels (A.Kind) then AO else 0.4 * AO);
                      PX : constant Float := Player.X + Sin (Player.Heading) * PO;
                      PZ : constant Float := Player.Z - Cos (Player.Heading) * PO;

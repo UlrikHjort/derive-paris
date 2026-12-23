@@ -932,8 +932,11 @@ begin
             Traffic.Set_Density (Config.Get ("traffic", 1.0) * Traffic_Factor (Hour));
             --  rush hour (the weekday peaks of the curve): the Périphérique
             --  jams (PARIS_RUSH=1: now, for testing)
-            Traffic.Set_Rush (if Env ("PARIS_RUSH") /= "" then 1.0
+            Traffic.Set_Rush (if Env ("PARIS_RUSH") /= "" or else Trials.Rush_Run then 1.0
                               else (Traffic_Factor (Hour) - 1.1) / 0.45);
+            if Trials.Rush_Run then
+               Traffic.Set_Density (Float'Max (1.0, Config.Get ("traffic", 1.0)) * 1.6);
+            end if;
             if Mode = Driving and then not Walking and then Traffic.Rush_Here (Player.X, Player.Z) then
                if not Rush_Told then
                   Rush_Told := True;
@@ -972,6 +975,7 @@ begin
          T0 := Clock_Now;
          Closures.Update (Dt, Hour, Almanac.Saturday, Focus.X, Focus.Z, Focus_Heading);
          Traffic.Set_Snow (Snow_Cover);
+         Car.Set_Crate_Full (Rounds.Active);
          Traffic.Update (Dt, Time, Focus.X, Focus.Z, Focus_Heading, Player);
          Street_Life.Update (Dt, Focus.X, Focus.Z);
          Birds.Update (Dt, Focus, Hour,

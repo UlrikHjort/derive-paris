@@ -33,6 +33,8 @@ package body Trials is
    type Trial is record
       Name   : Unbounded_String;
       Hour   : Float := -1.0;
+      Scooter : Boolean := False;   --  ridden on the scooter ("vehicle scooter")
+      Rush    : Boolean := False;   --  at rush hour, in the jam ("rush")
       Start  : Point;
       Points : Point_Vectors.Vector;   --  the vias, then the finish
       Best   : Float := 0.0;
@@ -143,6 +145,10 @@ package body Trials is
                Cur.Name := To_Unbounded_String (R);
             elsif W = "hour" then
                Cur.Hour := Float'Value (R);
+            elsif W = "vehicle" then
+               Cur.Scooter := R = "scooter";
+            elsif L = "rush" or else W = "rush" then
+               Cur.Rush := True;
             elsif W = "start" then
                Cur.Start := Local (R);
             elsif W = "via" or else W = "finish" then
@@ -407,6 +413,26 @@ package body Trials is
       return "";
    end Banner;
 
+   function On_Scooter return Boolean is
+     (Current /= Off and then Which /= 0 and then All_Trials (Which).Scooter);
+
+   function Rush_Run return Boolean is
+     (Current /= Off and then Which /= 0 and then All_Trials (Which).Rush);
+
+   --  How long a car stuck in the jam would take: the run's length at the
+   --  jam's crawl (about 11 km/h)
+   function Jam_Time return Float is
+      T : Trial renames All_Trials (Which);
+      L : Float := 0.0;
+      P : Point := T.Start;
+   begin
+      for Q of T.Points loop
+         L := L + Sqrt ((Q.X - P.X) ** 2 + (Q.Z - P.Z) ** 2);
+         P := Q;
+      end loop;
+      return 1.1 * L / (11.0 / 3.6);
+   end Jam_Time;
+
    function Panel_Text return String is
       LF : constant String := (1 => ASCII.LF);
    begin
@@ -420,6 +446,9 @@ package body Trials is
              "  <b><span foreground='#7fe08a'>Best time!</span></b>"
              & (if Old_Best > 0.0 then "  (was " & Time_Image (Old_Best) & ")" else "") & LF
            else "  Best        " & Time_Image (All_Trials (Which).Best) & LF)
+        & (if All_Trials (Which).Rush then
+             LF & "  A car in the jam: about " & Time_Image (Jam_Time) & LF
+           else "")
         & LF & "<span foreground='#aab'>  Enter: again    Esc: back to the city</span></span>";
    end Panel_Text;
 

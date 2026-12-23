@@ -31,6 +31,9 @@ package Trials is
    function Active return Boolean;      --  not Off
    function Holding return Boolean;     --  the countdown: the car must wait
 
+   function On_Scooter return Boolean;  --  a run ridden on the scooter
+   function Rush_Run return Boolean;    --  a run at rush hour (the ring road jams)
+
    procedure Update (Dt : Float; Player : Car.State);
 
    procedure Goal (Serial : out Natural; X, Z : out Float;

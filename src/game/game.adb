@@ -288,6 +288,7 @@ package body Game is
    begin
       return (if Era.In_1973 then Car.DS
               elsif M = "2cv" then Car.Deux_Chevaux elsif M = "ds" then Car.DS elsif M = "r4" then Car.R4
+              elsif M = "scooter" then Car.Scooter
               else Car.Modern);
    end Usual_Model;
    Panel_Shown  : Ada.Strings.Unbounded.Unbounded_String;   --  the taxi's ride panel
@@ -2282,6 +2283,9 @@ package body Game is
          Car.Set_Player_Model (Usual_Model);
       end if;
       if Trials.Active then
+         if Trials.On_Scooter then
+            Car.Set_Player_Model (Usual_Model);
+         end if;
          Trials.Stop;
          Navigation.Clear;
          Trial_Goal := Natural'Last;
@@ -2409,6 +2413,9 @@ package body Game is
          Trials.Again (Player, Hour);
       else
          Trials.Start (I, Player, Hour);
+      end if;
+      if Trials.On_Scooter then
+         Car.Set_Player_Model (Car.Scooter);   --  (the baker's, lent for the run)
       end if;
       Cam_Pos := (Player.X, 6.0 + Player.Ground, Player.Z) - 10.0 * Car.Forward (Player);
       Cam_Look := (Player.X, 1.2 + Player.Ground, Player.Z);

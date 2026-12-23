@@ -92,6 +92,9 @@ package Car is
    --  motorboat for the Seine (see Motorboat)
 
    procedure Set_Player_Model (M : Model_Kind);
+
+   procedure Set_Crate_Full (Full : Boolean);
+   --  The scooter's crate full of baguettes (the morning round) or empty
    function Player_Model return Model_Kind;
 
    function Lean (S : State) return Float;

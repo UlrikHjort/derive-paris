@@ -43,7 +43,8 @@ begin
       M : constant String := Config.Get ("car", "modern");
    begin
       Car.Set_Player_Model ((if M = "2cv" then Car.Deux_Chevaux elsif M = "ds" then Car.DS
-                             elsif M = "r4" then Car.R4 else Car.Modern));
+                             elsif M = "r4" then Car.R4 elsif M = "scooter" then Car.Scooter
+                             else Car.Modern));
       if Config.Get ("era", "today") = "1973" or else Env ("PARIS_1973") /= "" then
          Era.Set (True);
          Car.Set_Player_Model (Car.DS);
