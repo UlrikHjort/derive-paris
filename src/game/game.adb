@@ -51,6 +51,7 @@ with Config;
 with Funicular;
 with Gamepad;
 with Garden_Chairs;
+with Pantheon;
 with Petanque;
 with Trains;
 with Ceinture;
@@ -417,7 +418,8 @@ package body Game is
    --  Pétanque on the Place Dauphine (Petanque): told once you are by the
    --  circle; how hard you are swinging (0 .. 1, held Space), and whether
    --  you were in the circle last tick
-   Rush_Told    : Boolean := False;   --  the jam on the Périphérique, said
+   Rush_Told    : Boolean := False;
+   Pantheon_Hinted : Boolean := False;   --  by its doors, said   --  the jam on the Périphérique, said
    Boule_Hinted : Boolean := False;
    Boule_Power  : Float := 0.0;
    Boule_Rising : Boolean := True;

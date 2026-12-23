@@ -373,6 +373,19 @@ tables, facing the street as Parisians do.  The waiter comes for your order,
 and brings a coffee; while you sit over it the time goes by faster, the light
 changes and the street goes by.  **Space**, or a step, gets you up again.
 
+### Foucault's pendulum in the Panthéon
+
+On foot under the Panthéon's portico, **Space** takes you in (from 10:00
+to 18:00): the great cross of the nave in pale stone, its colonnades,
+the Convention nationale in the apse, and under the dome Foucault's
+pendulum, a brass bob on a long wire swinging as Léon Foucault first hung
+it here in 1851 to show the Earth turning.  Its swing goes round 11.3° an
+hour (15° times the sine of the latitude of Paris; with the game's clock,
+that is a few degrees a minute), and one by one it knocks over the little
+red pins set in a ring round it; the line at the bottom keeps count.
+Look about for what things are; walk back out of the doors at the west
+end.
+
 ### The Périphérique at rush hour
 
 On weekday mornings and evenings, when the city's traffic is at its

@@ -270,6 +270,29 @@ begin
       Enter_Room (Rooms.Room_Metro);   --  down into the metro
       return;
    end if;
+   --  the Panthéon: Space under its portico to go in (in the day)
+   if not In_Museum and then not In_Hall_B and then not In_Room and then not On_Tower
+     and then not On_Arc and then not On_Roof and then Pantheon.At_Door (Walk_X, Walk_Z)
+   then
+      if Keys.Space and then not Space_Was then
+         Space_Was := True;
+         if Pantheon.Open (Hour) then
+            Enter_Room (Rooms.Room_Pantheon);
+            return;
+         end if;
+         Announce := Ada.Strings.Unbounded.To_Unbounded_String ("The Panthéon is closed: open from 10:00 to 18:00");
+         Announce_Timer := 3.0;
+         Street_Timer := 1.0;
+      elsif not Pantheon_Hinted then
+         Pantheon_Hinted := True;
+         Announce := Ada.Strings.Unbounded.To_Unbounded_String
+           ("The Panthéon (Space: go in, to Foucault's pendulum)");
+         Announce_Timer := 3.0;
+         Street_Timer := 1.0;
+      end if;
+   else
+      Pantheon_Hinted := False;
+   end if;
    --  pétanque on the Place Dauphine: Space by the circle to join the old
    --  men; on your turn, aim by looking and hold Space for the swing; walk
    --  off to leave the game

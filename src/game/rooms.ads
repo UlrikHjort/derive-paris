@@ -9,7 +9,7 @@ with GL;
 
 package Rooms is
 
-   type Room_Kind is (Room_A, Room_B, Room_C, Room_D, Room_E, Room_F, Room_Metro);
+   type Room_Kind is (Room_A, Room_B, Room_C, Room_D, Room_E, Room_F, Room_Metro, Room_Pantheon);
 
    procedure Enter (K : Room_Kind; From_X, From_Z, From_Yaw : Float);
    --  Set the room up; From: where you were (some rooms take you back)
