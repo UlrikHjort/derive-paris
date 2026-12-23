@@ -293,6 +293,76 @@ begin
    else
       Pantheon_Hinted := False;
    end if;
+   --  the flea market at Saint-Ouen (weekends and Mondays): Space at a
+   --  stall to ask the price; then the offer swings up and down, and
+   --  Space makes it; a step away ends the haggling
+   if not In_Museum and then not In_Hall_B and then not In_Room and then not On_Tower
+     and then not On_Arc and then not On_Roof and then Puces.Open (Hour)
+     and then Puces.Near_Market (Walk_X, Walk_Z)
+   then
+      declare
+         Press : constant Boolean := Keys.Space and then not Space_Was;
+         Stall : constant Natural := Puces.Near_Stall (Walk_X, Walk_Z);
+         procedure Say_It (Text : String; Time : Float := 5.0) is
+         begin
+            Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text);
+            Announce_Timer := Time;
+            Street_Timer := 1.0;
+         end Say_It;
+      begin
+         if Puces.Haggling then
+            if Stall = 0 then
+               Puces.Leave;
+               Say_It ("You walk on: « Bonne journée ! »", 2.5);
+            else
+               if Haggle_Rising then
+                  Haggle_Swing := Haggle_Swing + 0.45 * Dt;
+                  if Haggle_Swing >= 1.0 then
+                     Haggle_Swing := 1.0;
+                     Haggle_Rising := False;
+                  end if;
+               else
+                  Haggle_Swing := Haggle_Swing - 0.45 * Dt;
+                  if Haggle_Swing <= 0.0 then
+                     Haggle_Swing := 0.0;
+                     Haggle_Rising := True;
+                  end if;
+               end if;
+               if Press then
+                  Puces.Offer (Haggle_Swing);
+                  Haggle_Swing := 0.0;
+                  Haggle_Rising := True;
+               elsif Announce_Timer < 1.5 then
+                  declare
+                     Bar : String (1 .. 20) := (others => '-');
+                  begin
+                     Bar (1 .. Natural (20.0 * Haggle_Swing)) := (others => '|');
+                     Say_It ("They ask" & Natural'Image (Puces.Asking) & " euros.  Your offer  [" & Bar & "]"
+                             & Natural'Image (Puces.Offer_Of (Haggle_Swing)) & " euros  (Space: offer it)", 0.3);
+                  end;
+               end if;
+            end if;
+            Space_Was := Keys.Space;
+         elsif Stall > 0 then
+            if Puces.Sold (Stall) then
+               if Puces_Hinted /= Stall then
+                  Puces_Hinted := Stall;
+                  Say_It ("Bric-à-brac (you have bought the best thing here already)", 3.0);
+               end if;
+            elsif Press then
+               Space_Was := Keys.Space;
+               Haggle_Swing := 0.0;
+               Haggle_Rising := True;
+               Puces.Start (Stall);
+            elsif Puces_Hinted /= Stall then
+               Puces_Hinted := Stall;
+               Say_It ("For sale: " & Puces.Ware (Stall) & "  (Space: ask the price)", 4.0);
+            end if;
+         else
+            Puces_Hinted := 0;
+         end if;
+      end;
+   end if;
    --  pétanque on the Place Dauphine: Space by the circle to join the old
    --  men; on your turn, aim by looking and hold Space for the swing; walk
    --  off to leave the game

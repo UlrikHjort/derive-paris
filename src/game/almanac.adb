@@ -121,6 +121,9 @@ package body Almanac is
    function Saturday return Boolean is
      (Ada.Calendar.Formatting."=" (Ada.Calendar.Formatting.Day_Of_Week (Today),
                                   Ada.Calendar.Formatting.Saturday));
+   function Monday return Boolean is
+     (Ada.Calendar.Formatting."=" (Ada.Calendar.Formatting.Day_Of_Week (Today),
+                                  Ada.Calendar.Formatting.Monday));
 
    --  Easter Sunday (the Gregorian computus)
    function Easter_Sunday return Boolean is

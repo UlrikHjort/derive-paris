@@ -16,6 +16,7 @@ begin
    --  (off the old railway's bed and up from a café table, whichever way)
    On_Bed := False;
    Petanque.Leave;
+   Puces.Leave;
    if On_Chair then
       On_Chair := False;
       Street_Life.Put_Cup (False);

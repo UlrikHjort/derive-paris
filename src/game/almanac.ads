@@ -46,6 +46,7 @@ package Almanac is
 
    function Sunday return Boolean;
    function Saturday return Boolean;
+   function Monday return Boolean;
    function Easter_Sunday return Boolean;
    function Christmas_Eve return Boolean; --  24 December
    function Halloween return Boolean;     --  25 October .. 1 November

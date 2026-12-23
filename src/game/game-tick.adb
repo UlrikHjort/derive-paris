@@ -1003,6 +1003,17 @@ begin
             Text : String (1 .. 300);
             Last : Natural;
          begin
+            Puces.Message (Text, Last);
+            if Last > 0 then
+               Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text (1 .. Last));
+               Announce_Timer := 7.0;
+               Street_Timer := 1.0;
+            end if;
+         end;
+         declare
+            Text : String (1 .. 300);
+            Last : Natural;
+         begin
             Petanque.Message (Text, Last);
             if Last > 0 then
                Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text (1 .. Last));

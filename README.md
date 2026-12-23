@@ -373,6 +373,19 @@ tables, facing the street as Parisians do.  The waiter comes for your order,
 and brings a coffee; while you sit over it the time goes by faster, the light
 changes and the street goes by.  **Space**, or a step, gets you up again.
 
+### The flea market at Saint-Ouen
+
+On Saturdays, Sundays and Mondays from 10:00 to 18:00 the alley of the
+Marché Biron, at the Puces de Saint-Ouen, is lined with stalls: old
+frames, crates, and on each table one thing for sale (they change from
+day to day): a brass Eiffel Tower from 1889, a tin 2CV, an enamel street
+sign, a gramophone, a school globe, a soda siphon... On foot, **Space** at
+a stall asks the price, and the haggling starts: your offer swings up and
+down between a third of what they ask and all of it, and **Space** makes
+it.  Too low and the dealer comes down a little, but loses patience; far
+too low and they wave you away.  What you buy is kept (in
+`~/.derive_shelf`), and has its place somewhere in Paris.
+
 ### Foucault's pendulum in the Panthéon
 
 On foot under the Panthéon's portico, **Space** takes you in (from 10:00

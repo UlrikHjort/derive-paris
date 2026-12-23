@@ -53,6 +53,7 @@ with Gamepad;
 with Garden_Chairs;
 with Pantheon;
 with Petanque;
+with Puces;
 with Trains;
 with Ceinture;
 with Ceinture_Stations;
@@ -423,6 +424,11 @@ package body Game is
    Boule_Hinted : Boolean := False;
    Boule_Power  : Float := 0.0;
    Boule_Rising : Boolean := True;
+   --  The flea market at Saint-Ouen (Puces): told once by its stalls;
+   --  the offer swinging while you haggle
+   Puces_Hinted  : Natural := 0;
+   Haggle_Swing  : Float := 0.0;
+   Haggle_Rising : Boolean := True;
    Boule_Turn   : Boolean := False;
    --  At a café terrace's table (Street_Life.Nearest_Seat)
    On_Chair     : Boolean := False;

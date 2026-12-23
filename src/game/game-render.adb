@@ -247,6 +247,7 @@ begin
          Tertre.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, Cam_Pos, Hour, Rain_Amount, Time);
          Garden_Chairs.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, Cam_Pos, Hour, Rain_Amount);
          Petanque.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, Cam_Pos, Hour, Rain_Amount);
+         Puces.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, Cam_Pos, Hour);
          Set (WU.Car_Color, Car_Color);
          Seasons.Draw (WU.Model, WU.Car_Color, Cam_Pos);
          Closures.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, WU.Extra_Color, Cam_Pos, Time);
@@ -265,6 +266,15 @@ begin
          Xmas.Draw;
       end if;
 
+      --  at home: the shelf of things from the flea market, against the
+      --  end wall away from the kitchen
+      if Visiting and then Home.Known and then Puces.Bought > 0 then
+         Puces.Draw_Shelf (WU.Model, WU.Car_Color, Home.Origin, Home.Along, Home.Inward, Home.Floor_Y,
+                           (if Home.Kitchen_S >= 0.0 and then Home.Kitchen_S < Home.Length / 2.0
+                            then Home.Length - 0.35 else 0.35),
+                           Home.Depth / 2.0);
+         Set (WU.Car_Color, Car_Color);
+      end if;
       Sleigh.Draw (WU.Model, WU.Car_Color, WU.Extra_Color);
       Halloween.Draw (WU.Model);
       Ufo.Draw (WU.Model, WU.Car_Color);
