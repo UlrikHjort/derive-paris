@@ -1476,6 +1476,21 @@ void main()
     } else if (m == 27) {
         vec3 glow = toLinear(vec3(1.0, 0.78, 0.48));
         s = Surface(toLinear(vec3(0.45, 0.45, 0.42)), 0.6, 60.0, glow * (0.05 + 4.0 * uNight), 0.0);
+    } else if (m == 17) {          // a dark opening
+        s = Surface(toLinear(vec3(0.04)), 0.0, 8.0, vec3(0), 0.0);
+    } else if (m == 98) {          // the metro viaducts' riveted iron, uv in metres
+        vec2 fw = max(fwidth(vUV), vec2(1e-4));
+        float stiff = fpulse(0.0, 0.08, vUV.x / 1.5, fw.x / 1.5);        // a rib every 1.5 m
+        float flange = fpulse(0.0, 0.1, (vUV.y + 1.8) / 2.5, fw.y / 2.5)
+                     + fpulse(0.9, 1.0, (vUV.y + 1.8) / 2.5, fw.y / 2.5);
+        vec2 r = vec2(fract(vUV.x / 0.25), fract((vUV.y + 1.8) / 0.25)) - 0.5;
+        float rivet = (1.0 - smoothstep(0.12, 0.2, length(r))) * (1.0 - smoothstep(0.2, 0.5, max(fw.x, fw.y) * 4.0))
+                    * max(stiff, flange);
+        vec3 c = vec3(0.24, 0.28, 0.27) * (0.85 + 0.25 * noise(vWorld.xz * 0.7 + vWorld.y));
+        c = mix(c, c * 1.25, clamp(stiff + flange, 0.0, 1.0) * 0.6);
+        c = mix(c, c * 1.5, rivet);
+        c = mix(c, vec3(0.30, 0.22, 0.15), 0.25 * smoothstep(0.55, 0.8, noise(vWorld.xz * 0.3 + vWorld.y * 0.5)));
+        s = Surface(toLinear(c), 0.15, 20.0, vec3(0), 0.0);
 #ifndef CITY     // (and the tiles of the city with theirs)
     } else if (m == 37) {
         vec3 fir = vec3(0.07, 0.20, 0.10) * (0.7 + 0.5 * noise(vWorld.xz * 3.0 + vWorld.y * 2.0));
@@ -1711,8 +1726,6 @@ void main()
                     toLinear(vec3(1.0, 0.85, 0.4)) * (0.6 + 4.0 * uNight), 0.0);
     } else if (m == 15) {
         s = Surface(toLinear(uCarColor), 0.8, 90.0, vec3(0), 0.0);
-    } else if (m == 17) {
-        s = Surface(toLinear(vec3(0.04)), 0.0, 8.0, vec3(0), 0.0);
     } else if (m == 18) {
         s = Surface(vec3(0.9), 0.0, 8.0, vec3(1.2, 1.15, 1.0) * (1.0 + 3.0 * uNight), 0.0);
     } else if (m == 19) {

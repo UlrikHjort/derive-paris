@@ -104,6 +104,8 @@ package body World_Builder is
    Mat_Parquet    : constant := 35.0;   --  herringbone parquet, uv in metres
    Mat_Plaster    : constant := 36.0;   --  painted plaster inside
    Mat_Glass_Pane : constant := 16.0;   --  glass (as on the cars)
+   Mat_Black      : constant := 17.0;   --  a dark opening (the mouth of a tunnel)
+   Mat_Girder     : constant := 98.0;   --  the metro viaducts' riveted iron, uv in metres
 
    Water_Level    : constant := -6.0;   --  the Seine below the quays
    Low_Level      : constant := -3.8;   --  the lower quays (bas-ports)
@@ -213,12 +215,13 @@ package body World_Builder is
    --  reaching down to the ground on the lower side.
    ---------------------------------------------------------------------------
 
-   type Lift_Kind is (Follow, Block);
+   type Lift_Kind is (Follow, Block, Absolute);   --  (Absolute: Y is the height)
    Lift_Mode  : Lift_Kind := Follow;
    Block_Base : Long_Float := 0.0;
 
    function Lift_Y (X, Y, Z : Long_Float) return Long_Float is
      (if Lift_Mode = Follow then Y + Terrain.Height (X, Z)
+      elsif Lift_Mode = Absolute then Y
       elsif Y <= 0.01 then Long_Float'Min (Block_Base, Terrain.Height (X, Z)) + Y
       else Y + Block_Base);
 
@@ -905,6 +908,17 @@ package body World_Builder is
    package Track_Vectors is new Ada.Containers.Vectors (Positive, Track_Rec);
    Tracks : Track_Vectors.Vector;
 
+   --  The metro where it runs up in the open, on its viaducts (from
+   --  data/osm/metro.osm): each track a way of its own; and the platforms
+   --  of its stations up there
+   type Metro_Way is record
+      Ids  : Id_Vectors.Vector;
+      Line : Ada.Strings.Unbounded.Unbounded_String;   --  "2", "6"...
+   end record;
+   package Metro_Way_Vectors is new Ada.Containers.Vectors (Positive, Metro_Way);
+   Metro_Ways      : Metro_Way_Vectors.Vector;
+   Metro_Platforms : Ring_Vectors.Vector;
+
    --  Railway tracks by cell of 20 m, to find the nearest quickly
    type Rail_Seg is record
       A, B : P2;
@@ -1324,12 +1338,58 @@ package body World_Builder is
           Way_Id => W.Id));
    end Classify_Highway;
 
+   --  The layer as a number (the first of "-1;0"), 0 without one
+   function Layer_Of (Tags : Tag_Maps.Map) return Integer is
+      S : constant String := Tag (Tags, "layer");
+      E : Natural := S'First - 1;
+   begin
+      while E < S'Last and then S (E + 1) /= ';' loop
+         E := E + 1;
+      end loop;
+      return Integer'Value (S (S'First .. E));
+   exception
+      when others => return 0;
+   end Layer_Of;
+
+   --  In a tunnel, under the ground
+   function Below_Ground (Tags : Tag_Maps.Map) return Boolean is
+     ((Has (Tags, "tunnel") and then Tag (Tags, "tunnel") /= "no")
+      or else Tag (Tags, "location") = "underground"
+      or else Layer_Of (Tags) < 0
+      or else (Tag (Tags, "level")'Length > 0 and then Tag (Tags, "level") (Tag (Tags, "level")'First) = '-'));
+
    procedure Collect_Features is
       Polys : Poly_Vectors.Vector;
       R     : Ring;
    begin
       for W of Model_Ref.Ways loop
-         if One_Of (Tag (W.Tags, "railway"), "rail|light_rail|tram") then
+         if Tag (W.Tags, "railway") = "subway"
+           or else ((Tag (W.Tags, "railway") = "platform" or else Tag (W.Tags, "public_transport") = "platform")
+                    and then (Tag (W.Tags, "subway") = "yes" or else Below_Ground (W.Tags)))
+         then
+            --  the metro: only where it is up in the open, on its own; a
+            --  platform under the ground is not laid on the street
+            if Tag (W.Tags, "railway") = "subway" then
+               if not Below_Ground (W.Tags)
+                 and then ((Has (W.Tags, "bridge") and then Tag (W.Tags, "bridge") /= "no")
+                           or else Layer_Of (W.Tags) >= 1)
+               then
+                  declare
+                     Name : constant String := Tag (W.Tags, "name");
+                     Line : constant String :=
+                       (if Name'Length > 6 and then Name (Name'First .. Name'First + 5) = "Métro"
+                        then Ada.Strings.Fixed.Trim (Name (Name'First + 6 .. Name'Last), Ada.Strings.Both)
+                        else "");
+                  begin
+                     Metro_Ways.Append ((Ids => W.Refs, Line => Ada.Strings.Unbounded.To_Unbounded_String (Line)));
+                  end;
+               end if;
+            elsif not Below_Ground (W.Tags) then
+               if Ids_To_Ring (W.Refs, R) or else R.Length >= 2 then
+                  Metro_Platforms.Append (R);
+               end if;
+            end if;
+         elsif One_Of (Tag (W.Tags, "railway"), "rail|light_rail|tram") then
             --  (a line, not a ring: two points are enough)
             if not (Has (W.Tags, "tunnel") and then Tag (W.Tags, "tunnel") /= "no")
               and then (Ids_To_Ring (W.Refs, R) or else R.Length >= 2)
@@ -1427,6 +1487,7 @@ package body World_Builder is
             end loop;
          end if;
       end loop;
+
    end Collect_Features;
 
    ---------------------------------------------------------------------------
@@ -1578,6 +1639,38 @@ package body World_Builder is
       end if;
       return Sqrt ((P.X - A.X - T * Ex) ** 2 + (P.Z - A.Z - T * Ez) ** 2);
    end Segment_Distance;
+
+   --  The metro's stations and the rooms under its viaducts are mapped
+   --  as buildings: the viaduct and its stations are built instead
+   procedure Skip_Metro_Buildings is
+      R     : Ring;
+      Rings : Ring_Vectors.Vector;
+   begin
+      for M of Metro_Ways loop
+         if Ids_To_Ring (M.Ids, R) or else R.Length >= 2 then
+            Rings.Append (R);
+         end if;
+      end loop;
+      for B of Buildings loop
+         declare
+            D : Long_Float := Long_Float'Last;
+         begin
+            for Track of Rings loop
+               for I in Track.First_Index .. Track.Last_Index - 1 loop
+                  D := Long_Float'Min (D, Segment_Distance (B.Center, Track (I), Track (I + 1)));
+               end loop;
+            end loop;
+            if D < 9.0
+              and then (One_Of (Tag (B.Tags, "building"), "transportation|roof|train_station|bridge")
+                        or else Has (B.Tags, "bridge:support"))
+            then
+               B.Skip := True;   --  a station, a pier: built with the viaduct
+            elsif D < 4.0 and then not Has (B.Tags, "building:levels") and then not Has (B.Tags, "height") then
+               B.Tags.Include ("building:levels", "1");   --  a kiosk, a stair under the deck
+            end if;
+         end;
+      end loop;
+   end Skip_Metro_Buildings;
 
    --  True when P is on (or within Margin of) a bridge deck
    function Near_Bridge (P : P2; Margin : Long_Float) return Boolean is
@@ -6309,6 +6402,8 @@ package body World_Builder is
                             & Ways'Image & " ways");
    end Write_Roads;
 
+   procedure Emit_Metro is separate;
+
    procedure Build_Rect
      (M          : Osm_Model.Model;
       X0, X1, Z0, Z1 : Long_Float;
@@ -6334,6 +6429,7 @@ package body World_Builder is
       Build_Sphere;
 
       Collect_Features;
+      Skip_Metro_Buildings;
       Streets_Over_Cuts;
       Split_Home;
       Index_Buildings;
@@ -6426,6 +6522,7 @@ package body World_Builder is
       Emit_Tracks;
       Emit_Trains;
       Emit_Bridges;
+      Emit_Metro;
       for L of Lines loop
          Emit_Markings (L);
          --  Carriageway strips, so the game knows road from sidewalk

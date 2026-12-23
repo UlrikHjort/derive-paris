@@ -31,7 +31,14 @@ package body Trains is
 
    type Point_Array is array (1 .. Max_Points) of Vec3;
    type Flag_Array is array (1 .. Max_Points) of Boolean;
-   type Kind_Type is (TGV, Suburban, Intercity);
+   type Kind_Type is (TGV, Suburban, Intercity, Metro);
+
+   --  the metro up on its viaducts: slower, and it stops at every station
+   Metro_Top   : constant := 14.0;
+   Metro_Accel : constant := 1.0;
+   Metro_Brake : constant := 1.1;
+   Max_Stops   : constant := 16;
+   type Stop_Array is array (1 .. Max_Stops) of Float;
    Long_Tunnel : constant := 25;   --  points (100 m): shorter ones are under a street, seen through
 
    type Phase_Type is (Waiting, Out_Bound, Away, In_Bound);
@@ -40,6 +47,8 @@ package body Trains is
       Kind   : Kind_Type := TGV;
       Pts    : Point_Array;
       Under  : Flag_Array := (others => False);   --  in a long tunnel: not drawn
+      Stops  : Stop_Array := (others => 0.0);     --  (the metro) its stations, metres along
+      N_Stops : Natural := 0;
       N      : Natural := 0;
       Front  : Float := 0.0;       --  along the line, metres from the station
       Dir    : Float := 1.0;       --  +1 going out, -1 coming in
@@ -50,7 +59,7 @@ package body Trains is
       Hooted  : Boolean := False;          --  has sounded its horn at us on this run
    end record;
 
-   Max_Trains : constant := 12;
+   Max_Trains : constant := 40;
    All_Trains : array (1 .. Max_Trains) of Train;
    Count : Natural := 0;
 
@@ -58,19 +67,22 @@ package body Trains is
    function Rnd return Float is (Ada.Numerics.Float_Random.Random (Gen));
 
    --  the cars, front to back: their length, and the end cars' noses
-   type Car_Kind is (Power, Coach, Double_End, Double, Loco, Corail, Cab_Coach);
+   type Car_Kind is (Power, Coach, Double_End, Double, Loco, Corail, Cab_Coach, Metro_Cab, Metro_Car);
    function Car_Length (K : Car_Kind) return Float is
      (case K is when Power => 22.0, when Coach => 18.7, when Double_End | Double => 24.0,
-                when Loco => 17.5, when Corail | Cab_Coach => 26.4);
+                when Loco => 17.5, when Corail | Cab_Coach => 26.4,
+                when Metro_Cab => 15.5, when Metro_Car => 14.9);
    type Make_Up is array (Positive range <>) of Car_Kind;
    TGV_Cars : constant Make_Up := (Power, Coach, Coach, Coach, Coach, Coach, Coach, Coach, Coach, Power);
    Sub_Cars : constant Make_Up := (Double_End, Double, Double, Double, Double, Double_End);
    --  an Intercités: a locomotive, Corail coaches, and at the far end a
    --  coach with a cab, to drive it back
    IC_Cars  : constant Make_Up := (Loco, Corail, Corail, Corail, Corail, Corail, Corail, Corail, Cab_Coach);
+   Metro_Cars : constant Make_Up := (Metro_Cab, Metro_Car, Metro_Car, Metro_Car, Metro_Cab);
 
    function Cars (T : Train) return Make_Up is
-     (case T.Kind is when TGV => TGV_Cars, when Suburban => Sub_Cars, when Intercity => IC_Cars);
+     (case T.Kind is when TGV => TGV_Cars, when Suburban => Sub_Cars, when Intercity => IC_Cars,
+                     when Metro => Metro_Cars);
 
    function Train_Length (T : Train) return Float is
       L : Float := 0.0;
@@ -163,7 +175,9 @@ package body Trains is
                T.Kind := (if Head'Length >= 8 and then Head (Head'First + 5 .. Head'First + 7) = "rer"
                           then Suburban
                           elsif Head'Length >= 7 and then Head (Head'First + 5 .. Head'First + 6) = "ic"
-                          then Intercity else TGV);
+                          then Intercity
+                          elsif Head'Length >= 10 and then Head (Head'First + 5 .. Head'First + 9) = "metro"
+                          then Metro else TGV);
             end;
             while not Ada.Text_IO.End_Of_File (F) and then T.N < Max_Points loop
                declare
@@ -184,7 +198,12 @@ package body Trains is
                   if K >= 3 then
                      T.N := T.N + 1;
                      T.Pts (T.N) := (V (1), V (2), V (3));
-                     T.Under (T.N) := K = 4 and then V (4) > 0.5;   --  (in a tunnel)
+                     T.Under (T.N) := K = 4 and then V (4) > 0.5 and then V (4) < 1.5;   --  (in a tunnel)
+                     --  (2: a station, where the metro stops)
+                     if K = 4 and then V (4) > 1.5 and then T.N_Stops < Max_Stops then
+                        T.N_Stops := T.N_Stops + 1;
+                        T.Stops (T.N_Stops) := Float (T.N - 1) * Step;
+                     end if;
                   end if;
                end;
             end loop;
@@ -196,6 +215,11 @@ package body Trains is
                T.Front := Train_Length (T) + 5.0;
                T.Dir := 1.0;
                T.Timer := 20.0 + 160.0 * Rnd;
+               if T.Kind = Metro then
+                  --  (in its tunnel, not long to wait)
+                  T.Front := Train_Length (T) + 1.0;
+                  T.Timer := 1.0 + 100.0 * Rnd;
+               end if;
                Count := Count + 1;
                All_Trains (Count) := T;
             end if;
@@ -234,6 +258,71 @@ package body Trains is
       end if;
    end Hoot;
 
+   --  The metro: out of its tunnel, a stop at each station, into the
+   --  tunnel at the other end; then, unseen, back to the start for its
+   --  next run (the other track is the other way)
+   procedure Run_Metro (T : in out Train; Dt : Float) is
+      L : constant Float := Train_Length (T);
+   begin
+      case T.Phase is
+         when Waiting =>
+            T.Timer := T.Timer - Dt;
+            if T.Timer <= 0.0 then
+               T.Phase := Out_Bound;
+               T.Dir := 1.0;
+               T.Speed := 0.0;
+               T.Timer := 0.0;
+            end if;
+         when Out_Bound =>
+            if T.Timer > 0.0 then
+               --  at a station: the doors open, close
+               T.Timer := T.Timer - Dt;
+               return;
+            end if;
+            declare
+               --  the front where the train stands along the next platform
+               Target : Float := Float'Last;
+            begin
+               for I in 1 .. T.N_Stops loop
+                  if T.Stops (I) + L / 2.0 > T.Front + 0.5 then
+                     Target := Float'Min (Target, T.Stops (I) + L / 2.0);
+                  end if;
+               end loop;
+               declare
+                  Left  : constant Float := Target - T.Front;
+                  Limit : constant Float :=
+                    (if Target = Float'Last then Metro_Top
+                     else Float'Min (Metro_Top, Sqrt (2.0 * Metro_Brake * Float'Max (0.0, Left)) + 0.2));
+               begin
+                  if T.Speed > Limit then
+                     T.Speed := Float'Max (Limit, T.Speed - Metro_Brake * Dt);
+                  else
+                     T.Speed := Float'Min (Limit, T.Speed + Metro_Accel * Dt);
+                  end if;
+                  T.Front := Float'Min (Target, T.Front + T.Speed * Dt);
+                  if Target /= Float'Last and then Target - T.Front < 0.05 then
+                     T.Front := Target;
+                     T.Speed := 0.0;
+                     T.Timer := 15.0 + 10.0 * Rnd;
+                  end if;
+               end;
+            end;
+            if T.Front - L > Line_Length (T) + 10.0 then
+               T.Phase := Away;
+               T.Timer := 15.0 + 45.0 * Rnd;
+            end if;
+         when Away =>
+            T.Timer := T.Timer - Dt;
+            if T.Timer <= 0.0 then
+               T.Phase := Waiting;
+               T.Front := L + 1.0;
+               T.Timer := 1.0 + 20.0 * Rnd;
+            end if;
+         when In_Bound =>
+            T.Phase := Away;
+      end case;
+   end Run_Metro;
+
    procedure Update (Dt : Float; Listener : Vec3) is
    begin
       Ticks := Ticks + 1;
@@ -249,6 +338,10 @@ package body Trains is
          declare
             T : Train renames All_Trains (I);
          begin
+            if T.Kind = Metro then
+               Run_Metro (T, Dt);
+               goto Next;
+            end if;
             --  a train running by sounds its horn once, as it comes near
             if T.Phase in Out_Bound | In_Bound and then not T.Hooted and then T.Speed > 8.0
               and then Length (At_Distance (T, T.Front) - Listener) < 120.0
@@ -307,6 +400,7 @@ package body Trains is
                      end if;
                   end;
             end case;
+            <<Next>>
          end;
       end loop;
    end Update;
@@ -328,11 +422,40 @@ package body Trains is
             Mat_Glass : constant Float := (if Lit then 76.0 else Meshes.Mat_Glass);   --  amber, lit
             H  : constant Float := Car_Length (K) / 2.0;
             Up : constant Float := (case K is when Double_End | Double => 4.4, when Loco => 3.9,
-                                              when Corail | Cab_Coach => 3.9, when others => 3.8);
+                                              when Corail | Cab_Coach => 3.9, when Metro_Cab | Metro_Car => 3.45,
+                                              when others => 3.8);
             Nose : constant Float := (case K is when Power => 7.0, when Double_End => 1.2,
                                                 when Loco => 0.9, when Cab_Coach => 0.6, when others => 0.0);
          begin
             Start;
+            if K in Metro_Cab | Metro_Car then
+               --  a metro car: narrower and lower, the floor near the
+               --  platforms, three pairs of doors a side in the line's colour
+               Box (-1.0, 1.0, 0.0, 0.7, -H + 1.2, -H + 3.6, Mat_Tyre);
+               Box (-1.0, 1.0, 0.0, 0.7, H - 3.6, H - 1.2, Mat_Tyre);
+               Box (-1.2, 1.2, 0.7, Up, -H, H, Mat_Paint, Top_Inset_X => 0.2,
+                    Top_Inset_Front => (if K = Metro_Cab then 0.5 else 0.0));
+               Box (-1.22, 1.22, 1.55, 2.55, -H + 0.8, H - 0.8, Mat_Glass);
+               for D in 0 .. 2 loop
+                  declare
+                     C : constant Float := -H + 2.6 + Float (D) * (2.0 * H - 5.2) / 2.0;
+                  begin
+                     Box (-1.24, 1.24, 0.75, 2.75, C - 0.65, C + 0.65, Mat_Stripe);
+                     Box (-1.25, 1.25, 1.6, 2.5, C - 0.5, C + 0.5, Mat_Glass);
+                  end;
+               end loop;
+               Box (-1.0, 1.0, Up, Up + 0.15, -H + 0.8, H - 0.6, Mat_Roof);
+               if K = Metro_Cab then
+                  Box (-1.0, 1.0, 1.7, 2.9, -H - 0.02, -H + 0.2, Mat_Glass);
+                  Box (-1.21, 1.21, 0.7, 1.1, -H - 0.01, -H + 0.6, Mat_Stripe);
+                  Box (-1.0, -0.6, 1.15, 1.4, -H - 0.03, -H + 0.1, Mat_Headlight);
+                  Box (0.6, 1.0, 1.15, 1.4, -H - 0.03, -H + 0.1, Mat_Headlight);
+                  Box (-1.0, -0.7, 1.15, 1.35, H - 0.1, H + 0.03, Mat_Taillight);
+                  Box (0.7, 1.0, 1.15, 1.35, H - 0.1, H + 0.03, Mat_Taillight);
+               end if;
+               Finish (Car_Mesh (Lit, K));
+               goto Done;
+            end if;
             --  the bogies, dark under the body
             Box (-1.2, 1.2, 0.0, 0.95, -H + 1.5, -H + 4.5, Mat_Tyre);
             Box (-1.2, 1.2, 0.0, 0.95, H - 4.5, H - 1.5, Mat_Tyre);
@@ -371,6 +494,7 @@ package body Trains is
                Box (0.8, 1.1, 1.15, 1.4, H - 0.1, H + 0.03, Mat_Taillight);
             end if;
             Finish (Car_Mesh (Lit, K));
+            <<Done>>
          end;
       end loop;
       end loop;
@@ -392,11 +516,15 @@ package body Trains is
          then
             Shaders.Set (Paint, (case T.Kind is when TGV => Vec3'(0.92, 0.93, 0.95),
                                                 when Suburban => Vec3'(0.88, 0.89, 0.92),
-                                                when Intercity => Vec3'(0.74, 0.76, 0.79)));
+                                                when Intercity => Vec3'(0.74, 0.76, 0.79),
+                                                when Metro => Vec3'(0.86, 0.88, 0.90)));
             Shaders.Set (Stripe, (case T.Kind is when TGV => Vec3'(0.10, 0.20, 0.55),
                                                  when Suburban => Vec3'(0.15, 0.30, 0.62),
-                                                 when Intercity => Vec3'(0.02, 0.45, 0.52)));
-            Shaders.Set (Roof, (if T.Kind = Intercity then Vec3'(0.30, 0.32, 0.35) else Vec3'(0.42, 0.45, 0.50)));
+                                                 when Intercity => Vec3'(0.02, 0.45, 0.52),
+                                                 when Metro => Vec3'(0.05, 0.45, 0.36)));
+            Shaders.Set (Roof, (case T.Kind is when Intercity => Vec3'(0.30, 0.32, 0.35),
+                                               when Metro => Vec3'(0.55, 0.57, 0.60),
+                                               when others => Vec3'(0.42, 0.45, 0.50)));
             declare
                Along : Float := 0.0;   --  from the front, back along the train
                List  : constant Make_Up := Cars (T);
@@ -412,7 +540,7 @@ package body Trains is
                      Heading : constant Float := Arctan (D.X, -D.Z);
                      Pitch   : constant Float := Arctan (D.Y, DL);
                      --  the last car of a TGV is a power car turned round
-                     Turn : constant Boolean := I = List'Last and then List (I) in Power | Double_End | Cab_Coach;
+                     Turn : constant Boolean := I = List'Last and then List (I) in Power | Double_End | Cab_Coach | Metro_Cab;
                      --  (all of it inside a long tunnel)
                      Gone : constant Boolean := Hidden (T, T.Front - T.Dir * Along)
                        and then Hidden (T, T.Front - T.Dir * (Along + L));

@@ -310,6 +310,19 @@ their lines, in `data/metro_stations.txt`) and Enter: you ride in the car
 while the tunnel lights rush by, and come up the stairs of the entrance
 nearest that station.  Q takes you back up where you came down.
 
+Where the metro comes up into the open it runs on its viaducts, as it does
+in Paris: line 2 over the Boulevards de la Chapelle and de la Villette, from
+Barbès to Jaurès; line 6 from Pasteur along the Boulevards de Grenelle,
+Garibaldi and Vincent-Auriol, over the Seine on the upper deck of the Pont de
+Bir-Hakeim and again by Bercy; line 5 out through the Gare d'Austerlitz
+and over the river.  The viaducts stand on stone columns between the
+traffic, with riveted iron girders; the stations up there have their
+platforms and canopies, and the lines go down into their tunnels at the
+ends, under a stone mouth.  Metro trains (five cars, white and green) run on
+them, each on its right-hand track, and stop at every station.  They come
+from OpenStreetMap too (`data/osm/metro.osm`, downloaded once by
+`make tiles`); run `make tiles` to see them.
+
 ### The railways
 
 The tracks are on the map too: the fans of rails running into the big stations

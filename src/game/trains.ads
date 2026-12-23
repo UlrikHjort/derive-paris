@@ -10,6 +10,11 @@
 --  tunnel) out and back again, waiting at the platform in between; the two
 --  of a station take turns on its tracks.  In a long tunnel (under the
 --  Paris Rive Gauche) a train is not drawn.
+--
+--  The metro on its viaducts (train_mNNx.txt, "metro" in the header): each
+--  track one way, from tunnel mouth to tunnel mouth, its stations marked;
+--  a five-car train comes out, stops at each, goes into the far tunnel and,
+--  unseen, starts again.
 
 with GL;
 with Math3D;
