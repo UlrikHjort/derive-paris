@@ -61,6 +61,7 @@ begin
           & "  left / right     turn" & LF
           & "  Shift            run" & LF
           & "  Space            by the Petite Ceinture: down to it, up again" & LF
+          & "  Space            by a café terrace: sit down at a table" & LF
           & "  Esc              free the mouse (click to look again)" & LF
           & "  Q                back into the car (from anywhere)" & LF & LF
         elsif Mode = Driving then

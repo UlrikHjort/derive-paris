@@ -39,6 +39,14 @@ package Street_Life is
    --  where a bike taken from it stands, ready to go along the street
    --  On foot at the top of a metro entrance's stairs
 
+   procedure Nearest_Seat (X, Z, Max : Float; Found : out Boolean; SX, SZ, Yaw, TX, TY, TZ : out Float);
+   --  The café terrace chair nearest (X, Z) within Max metres (in the cells
+   --  built round about): where it stands, the way to look from it (out at
+   --  the street), and the middle of its table's top
+
+   procedure Put_Cup (On : Boolean; X, Y, Z : Float := 0.0);
+   --  A cup of coffee on its saucer there (or none)
+
    procedure Collide (S : in out Car.State);
    --  The car against what stands on the pavement
 

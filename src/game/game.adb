@@ -408,6 +408,12 @@ package body Game is
    Bed_Y       : Float := 0.0;
    Bed_Hinted  : Boolean := False;
    Bed_Station : Natural := 0;   --  the old station we are by (Ceinture_Stations)
+   --  At a café terrace's table (Street_Life.Nearest_Seat)
+   On_Chair     : Boolean := False;
+   Chair_Time   : Float := 0.0;    --  seconds sat there
+   Chair_Hinted : Boolean := False;
+   Chair_Table  : Vec3 := (0.0, 0.0, 0.0);
+   Chair_Steps  : Natural := 0;    --  how far the waiter's round has got
    Space_Was   : Boolean := False;
 
    Player   : Car.State;
@@ -908,6 +914,7 @@ package body Game is
                 elsif On_Boat then Boat_Deck
                 elsif On_Train then Train_Floor
                 elsif On_Bed then Bed_Y
+                elsif On_Chair then Terrain.Height (Walk_X, Walk_Z) - 0.45
                 elsif On_Funicular or else In_Balloon then Cabin_Floor
                 elsif Floating or else On_Roof or else Gliding then Feet_Y
                 else Terrain.Height (Walk_X, Walk_Z))

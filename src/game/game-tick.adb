@@ -92,6 +92,21 @@ begin
          end if;
       end;
    end if;
+   --  PARIS_SEAT=1: on foot, by the nearest café terrace chair at frame 400
+   --  (testing)
+   if Ready and then Frame_Number = 400 and then Env ("PARIS_SEAT") /= "" and then Walking then
+      declare
+         Found : Boolean;
+         SX, SZ, Yaw, TX, TY, TZ : Float;
+      begin
+         Street_Life.Nearest_Seat (Walk_X, Walk_Z, 400.0, Found, SX, SZ, Yaw, TX, TY, TZ);
+         if Found then
+            Walk_X := SX - 0.8 * Sin (Yaw);
+            Walk_Z := SZ + 0.8 * Cos (Yaw);
+            Walk_Yaw := Yaw;
+         end if;
+      end;
+   end if;
    --  PARIS_TOGGLE_FLIGHT=<frame>: press F then (testing)
    if Ready and then Env ("PARIS_TOGGLE_FLIGHT") /= ""
      and then (Frame_Number = Integer'Value (Env ("PARIS_TOGGLE_FLIGHT"))
@@ -569,7 +584,10 @@ begin
       end if;
    end;
    Hour := Hour + Dt * (if Rounds.Clock_Pace > 0.0 then Rounds.Clock_Pace
-                        elsif Night_Bus.Clock_Pace > 0.0 then Night_Bus.Clock_Pace else Clock_Rate);
+                        elsif Night_Bus.Clock_Pace > 0.0 then Night_Bus.Clock_Pace
+                        --  (at a café table, with a coffee: the street goes by)
+                        elsif Walking and then On_Chair and then Chair_Steps = 2 then 8.0 * Clock_Rate
+                        else Clock_Rate);
    if Hour >= 24.0 then
       Hour := Hour - 24.0;
       Almanac.Next_Day;

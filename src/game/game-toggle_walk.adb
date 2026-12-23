@@ -13,6 +13,12 @@ procedure Toggle_Walk is
       Street_Timer := 1.0;
    end Say;
 begin
+   --  (off the old railway's bed and up from a café table, whichever way)
+   On_Bed := False;
+   if On_Chair then
+      On_Chair := False;
+      Street_Life.Put_Cup (False);
+   end if;
    --  at home: Q goes out again, like V
    if Visiting then
       Toggle_Visit;

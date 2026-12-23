@@ -270,6 +270,80 @@ begin
       Enter_Room (Rooms.Room_Metro);   --  down into the metro
       return;
    end if;
+   --  a café terrace: Space by a chair to sit down at its table, and watch
+   --  the street go by (time runs faster); a coffee is brought; Space, or
+   --  a step, to get up
+   if not In_Museum and then not In_Hall_B and then not In_Room and then not On_Tower
+     and then not On_Arc and then not On_Roof and then not On_Bed
+   then
+      declare
+         Press : constant Boolean := Keys.Space and then not Space_Was;
+         procedure Say_It (Text : String; Time : Float := 5.0) is
+         begin
+            Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text);
+            Announce_Timer := Time;
+            Street_Timer := 1.0;
+         end Say_It;
+      begin
+         if On_Chair then
+            Space_Was := Keys.Space;
+            Chair_Time := Chair_Time + Dt;
+            if Chair_Steps = 0 and then Chair_Time > 4.0 then
+               Chair_Steps := 1;
+               Say_It ("The waiter: « Bonjour ! Qu'est-ce que je vous sers ? »  You: « Un café, s'il vous plaît. »");
+            elsif Chair_Steps = 1 and then Chair_Time > 12.0 then
+               Chair_Steps := 2;
+               --  (on the table, on the chair's side of it)
+               declare
+                  Len : constant Float := Float'Max (0.01, Sqrt ((Walk_X - Chair_Table.X) ** 2
+                                                                + (Walk_Z - Chair_Table.Z) ** 2));
+               begin
+                  Street_Life.Put_Cup (True, Chair_Table.X + 0.16 * (Walk_X - Chair_Table.X) / Len,
+                                       Chair_Table.Y,
+                                       Chair_Table.Z + 0.16 * (Walk_Z - Chair_Table.Z) / Len);
+               end;
+               Say_It ("« Voilà, un café. »  A little cup, black and strong; time slows down here, the street goes by");
+            end if;
+            Read_Keys;
+            if Press or else DX /= 0.0 or else DZ /= 0.0 then
+               --  up, a step back from the table
+               On_Chair := False;
+               Street_Life.Put_Cup (False);
+               Walk_X := Walk_X + 0.6 * Sin (Walk_Yaw);   --  (a step out, towards the street)
+               Walk_Z := Walk_Z - 0.6 * Cos (Walk_Yaw);
+               if Chair_Steps = 2 then
+                  Say_It ("You leave a coin by the saucer and get up", 3.0);
+               end if;
+            end if;
+            Traffic.Set_Walker (True, Walk_X, Walk_Z);
+            return;
+         end if;
+         declare
+            Found : Boolean;
+            SX, SZ, Yaw, TX, TY, TZ : Float;
+         begin
+            Street_Life.Nearest_Seat (Walk_X, Walk_Z, 1.3, Found, SX, SZ, Yaw, TX, TY, TZ);
+            if Found and then Press then
+               Space_Was := Keys.Space;
+               On_Chair := True;
+               Chair_Time := 0.0;
+               Chair_Steps := 0;
+               Chair_Table := (TX, TY, TZ);
+               Walk_X := SX;
+               Walk_Z := SZ;
+               Walk_Yaw := Yaw;
+               Walk_Pitch := -0.2;
+               Say_It ("You sit down at a little marble table on the terrace", 3.0);
+               return;
+            elsif Found and then not Chair_Hinted then
+               Chair_Hinted := True;
+               Say_It ("A café terrace (Space: sit down at a table)", 3.0);
+            elsif not Found then
+               Chair_Hinted := False;
+            end if;
+         end;
+      end;
+   end if;
    --  the Petite Ceinture: Space by its parapet, down the steps to its
    --  track bed; Space down there, up again to the street
    if Ceinture.Loaded and then not In_Museum and then not In_Hall_B and then not In_Room

@@ -95,6 +95,16 @@ package body Street_Life is
    function At_F (F : Frame; X, Y, Z : Float) return Vec3 is
      (F.P + X * F.U + Vec3'(0.0, Y, 0.0) + Z * F.V);
 
+   --  A terrace chair: where it stands, the way to look from it (out at the
+   --  street), the middle of its table's top
+   type Seat is record
+      P     : Vec3;
+      Yaw   : Float;
+      Table : Vec3;
+   end record;
+   package Seat_Vectors is new Ada.Containers.Vectors (Positive, Seat);
+
+
    --  A quad with the corners put in order for the normal it should have
    procedure Face (A, B, C, D, N : Vec3; Mat : Float) is
    begin
@@ -328,7 +338,7 @@ package body Street_Life is
    end Wallace;
 
    --  A café terrace: round marble tables, chairs in pairs
-   procedure Terrace (F : Frame; L : in out Solid_Vectors.Vector) is
+   procedure Terrace (F : Frame; L : in out Solid_Vectors.Vector; S : in out Seat_Vectors.Vector) is
    begin
       for T in -1 .. 1 loop
          declare
@@ -340,6 +350,9 @@ package body Street_Life is
                declare
                   CX : constant Float := X + Side * 0.55;
                begin
+                  --  (sat facing the street, as Parisians do)
+                  S.Append ((P => At_F (F, CX, 0.0, 0.0), Yaw => Arctan (F.V.X, -F.V.Z),
+                             Table => At_F (F, X, 0.75, 0.0)));
                   Box (F, CX - 0.2, CX + 0.2, 0.43, 0.47, -0.2, 0.2, Mat_Wood);
                   Box (F, CX + Side * 0.18, CX + Side * 0.22, 0.47, 0.9, -0.2, 0.2, Mat_Wood);
                   for LX of Float_List'(-0.17, 0.17) loop
@@ -413,6 +426,7 @@ package body Street_Life is
 
    type Cell is record
       Mesh   : Meshes.Mesh;
+      Seats  : Seat_Vectors.Vector;
       Solids : Solid_Vectors.Vector;
       Floats : Vec_Vectors.Vector;   --  things bobbing in the air (drawn apart)
       Pigeons : Pigeon_Vectors.Vector;
@@ -1029,7 +1043,7 @@ package body Street_Life is
                         --  is clear of the road there too)
                         F.P := F.P + 1.4 * Vec3'(RX, 0.0, RZ);
                         if Off_Road (F, 3.3, 0.7) then
-                           Terrace (F, C.Solids);
+                           Terrace (F, C.Solids, C.Seats);
                         end if;
                      elsif HS < 0.03 then
                         Bicycle (F);
@@ -1263,6 +1277,43 @@ package body Street_Life is
 
    ---------------------------------------------------------------------------
 
+   procedure Nearest_Seat (X, Z, Max : Float; Found : out Boolean; SX, SZ, Yaw, TX, TY, TZ : out Float) is
+      Best : Float := Max * Max;
+   begin
+      Found := False;
+      SX := X;
+      SZ := Z;
+      Yaw := 0.0;
+      TX := X;
+      TY := 0.0;
+      TZ := Z;
+      for C of Cells loop
+         for S of C.Seats loop
+            if (S.P.X - X) ** 2 + (S.P.Z - Z) ** 2 < Best then
+               Best := (S.P.X - X) ** 2 + (S.P.Z - Z) ** 2;
+               Found := True;
+               SX := S.P.X;
+               SZ := S.P.Z;
+               Yaw := S.Yaw;
+               TX := S.Table.X;
+               TY := S.Table.Y;
+               TZ := S.Table.Z;
+            end if;
+         end loop;
+      end loop;
+   end Nearest_Seat;
+
+   Cup_On    : Boolean := False;
+   Cup_At    : Vec3 := (0.0, 0.0, 0.0);
+   Cup_Mesh  : Meshes.Mesh;
+   Cup_Built : Boolean := False;
+
+   procedure Put_Cup (On : Boolean; X, Y, Z : Float := 0.0) is
+   begin
+      Cup_On := On;
+      Cup_At := (X, Y, Z);
+   end Put_Cup;
+
    procedure Draw (Model, Paint : GL.GLint; Cam : Vec3) is
       use Cell_Maps;
       CX0 : constant Integer := Integer (Float'Floor ((Cam.X - Reach) / Cell_Size));
@@ -1337,6 +1388,27 @@ package body Street_Life is
             end if;
          end;
       end loop;
+
+      --  a cup of coffee on a terrace table
+      if Cup_On then
+         if not Cup_Built then
+            Meshes.Start;
+            declare
+               F0 : constant Frame := ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 0.0, 1.0));
+            begin
+               Drum (F0, 0.0, 0.0, 0.0, 0.012, 0.075, 0.075, Mat_Marble, 14);    --  the saucer
+               Drum (F0, 0.0, 0.0, 0.012, 0.075, 0.034, 0.042, Mat_Marble, 14);  --  the cup
+               Drum (F0, 0.0, 0.0, 0.068, 0.07, 0.038, 0.038, Mat_Tyre, 14);     --  the coffee
+               Meshes.Box (0.042, 0.062, 0.03, 0.06, -0.006, 0.006, Mat_Marble);  --  the handle
+               Meshes.Box (-0.07, -0.05, 0.012, 0.03, 0.02, 0.04, Mat_Paper);     --  a sugar cube
+            end;
+            Meshes.Finish (Cup_Mesh);
+            Cup_Built := True;
+         end if;
+         Shaders.Set (Model, Translation (Cup_At));
+         Meshes.Draw (Cup_Mesh);
+         Shaders.Set (Model, Identity);
+      end if;
 
       --  what bobs in the air: a ball on a string
       if not Float_Built then
