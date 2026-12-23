@@ -127,6 +127,32 @@ begin
       Street_Timer := 1.0;
       return;
    end if;
+   --  on a train: in the cab, carried along (the mouse looks round)
+   Off_Train_Wait := Float'Max (0.0, Off_Train_Wait - Dt);
+   if On_Train then
+      if Trains.Terminus (Train_Id) then
+         Off_The_Train ("The last station before the tunnel: all change, down in the street");
+      else
+         declare
+            Heading : Float;
+            Turned  : Float;
+         begin
+            Trains.Ride_Eye (Train_Id, Walk_X, Walk_Z, Train_Floor, Heading);
+            --  (you turn as it does)
+            Turned := Heading - Train_Way;
+            while Turned > Ada.Numerics.Pi loop
+               Turned := Turned - 2.0 * Ada.Numerics.Pi;
+            end loop;
+            while Turned < -Ada.Numerics.Pi loop
+               Turned := Turned + 2.0 * Ada.Numerics.Pi;
+            end loop;
+            Walk_Yaw := Walk_Yaw + Turned;
+            Train_Way := Heading;
+         end;
+         Traffic.Set_Walker (False, 0.0, 0.0);
+         return;
+      end if;
+   end if;
    --  on a boat: carried along (the mouse looks round)
    if On_Boat then
       declare
@@ -140,6 +166,49 @@ begin
      and then not On_Arc and then On_A_Decal
    then
       return;
+   end if;
+   --  into a train at its platform, or the metro stopping overhead
+   if not In_Museum and then not In_Hall_B and then not In_Room and then not On_Tower
+     and then not On_Arc and then not Floating and then not On_Roof
+   then
+      declare
+         Feet : constant Float := Terrain.Height (Walk_X, Walk_Z);
+         Id   : constant Natural :=
+           (if Off_Train_Wait > 0.0 then 0 else Trains.Board_At (Walk_X, Walk_Z, Feet));
+         Heading : Float;
+      begin
+         if Id > 0 then
+            Board_X := Walk_X;
+            Board_Z := Walk_Z;
+            Train_Id := Id;
+            On_Train := True;
+            Trains.Ride (Id);
+            Trains.Ride_Eye (Id, Walk_X, Walk_Z, Train_Floor, Heading);
+            Train_Way := Heading;
+            Walk_Yaw := Heading;
+            Walk_Pitch := 0.0;
+            Traffic.Set_Walker (False, 0.0, 0.0);
+            Announce := Ada.Strings.Unbounded.To_Unbounded_String
+              ((if Trains.Is_Metro (Id)
+                then "Up the stairs and aboard the metro, in the cab (Q: off at a station)"
+                else "Aboard, in the cab: out to the edge of Paris and back (Q: off at the platform)"));
+            Announce_Timer := 5.0;
+            Street_Timer := 1.0;
+            return;
+         end if;
+         --  under a station of the metro up on its viaduct: wait for a train
+         if Trains.Under_Station (Walk_X, Walk_Z, Feet) then
+            if not Under_Hinted and then Off_Train_Wait <= 0.0 then
+               Under_Hinted := True;
+               Announce := Ada.Strings.Unbounded.To_Unbounded_String
+                 ("A metro station overhead: wait here, and up you go when a train stops");
+               Announce_Timer := 4.0;
+               Street_Timer := 1.0;
+            end if;
+         else
+            Under_Hinted := False;
+         end if;
+      end;
    end if;
    --  the yellow mark by the landing: a motorboat of your own
    if not In_Museum and then not In_Hall_B and then not In_Room and then not On_Tower

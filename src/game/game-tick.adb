@@ -138,8 +138,10 @@ begin
       Navigation.Show_Big (True);
       Navigation.Zoom_Big (Float'Value (Env ("PARIS_BIGMAP")));
    end if;
-   --  PARIS_TRAINS=1: every train sets off now (testing)
-   if Ready and then Frame_Number = 30 and then Env ("PARIS_TRAINS") /= "" then
+   --  PARIS_TRAINS=1: every train sets off now; =n: at frame n (testing)
+   if Ready and then Env ("PARIS_TRAINS") /= ""
+     and then Frame_Number = Integer'Max (30, Integer'Value (Env ("PARIS_TRAINS")))
+   then
       Trains.Leave_Now;
    end if;
    --  PARIS_PRESS="frame letter": tap that key then (testing)
@@ -273,6 +275,13 @@ begin
       end if;
       Boats.Landing (Walk_X, Walk_Z);
       Walk_Z := Walk_Z + 1.5;
+   end if;
+   --  PARIS_RIDE=n: on foot, stepping into train n (testing)
+   if Ready and then Frame_Number = 25 and then Env ("PARIS_RIDE") /= "" then
+      if not Walking then
+         Toggle_Walk;
+      end if;
+      Trains.Door (Positive'Value (Env ("PARIS_RIDE")), Walk_X, Walk_Z);
    end if;
    --  PARIS_TRIAL=n: start that time trial; PARIS_TRIAL_AUTO=1: jump to
    --  each checkpoint in turn (testing)
@@ -886,7 +895,7 @@ begin
               & Natural'Image (Recorder.Seconds / 60) & ":"
               & Natural'Image (100 + Recorder.Seconds mod 60) (3 .. 4) & "</span>   "
             else "")
-         & (if Walking then " on foot   "
+         & (if Walking and then On_Train then " aboard    " elsif Walking then " on foot   "
             elsif Mode = Driving and then Show_Panel and then not Visiting then ""
             elsif Mode = Driving then
               Integer'Image (Integer (abs Player.Speed * 3.6)) & " km/h  "

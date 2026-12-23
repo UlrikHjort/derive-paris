@@ -222,6 +222,12 @@ package body Trains is
                end if;
                Count := Count + 1;
                All_Trains (Count) := T;
+               if T.Kind = Metro and then Count < Max_Trains then
+                  --  two on each track, a few minutes apart
+                  T.Timer := T.Timer + 150.0 + 60.0 * Rnd;
+                  Count := Count + 1;
+                  All_Trains (Count) := T;
+               end if;
             end if;
          exception
             when others =>
@@ -237,11 +243,16 @@ package body Trains is
 
    --  Is another train of the same station on the line just now?  They
    --  share the tracks out of it, so only one runs at a time.
+   Riding : Natural := 0;   --  the train we ride (0: none)
+
+   --  (the train we ride keeps the line while it waits at the edge of the
+   --  city, so that it comes straight back)
    function Line_Busy (I : Positive) return Boolean is
    begin
       for J in 1 .. Count loop
          if J /= I and then All_Trains (J).Station = All_Trains (I).Station
-           and then All_Trains (J).Phase in Out_Bound | In_Bound
+           and then (All_Trains (J).Phase in Out_Bound | In_Bound
+                     or else (J = Riding and then All_Trains (J).Phase = Away))
          then
             return True;
          end if;
@@ -323,12 +334,21 @@ package body Trains is
       end case;
    end Run_Metro;
 
+   procedure Ride (Id : Natural) is
+   begin
+      Riding := Id;
+   end Ride;
+
    procedure Update (Dt : Float; Listener : Vec3) is
    begin
+      --  (the train you ride waits a little at the edge of the city)
+      if Riding > 0 and then All_Trains (Riding).Phase = Away then
+         All_Trains (Riding).Timer := Float'Min (All_Trains (Riding).Timer, 4.0);
+      end if;
       Ticks := Ticks + 1;
       if Ticks mod 120 = 1 and then Ada.Environment_Variables.Exists ("PARIS_TRAINS") then
          for T of All_Trains (1 .. Count) loop
-            Ada.Text_IO.Put_Line ("train " & T.Phase'Image & " front" & Integer (T.Front)'Image
+            Ada.Text_IO.Put_Line ("train " & T.Station & " " & T.Phase'Image & " front" & Integer (T.Front)'Image
               & " of" & Integer (Line_Length (T))'Image & " v" & Integer (T.Speed)'Image
               & " at" & Integer (At_Distance (T, T.Front).X)'Image & Integer (At_Distance (T, T.Front).Y)'Image
               & Integer (At_Distance (T, T.Front).Z)'Image);
@@ -396,6 +416,7 @@ package body Trains is
                         --  in at the platform; out again later, the other end first
                         T.Phase := Waiting;
                         T.Front := T.Front + Train_Length (T);
+                        T.Dir := 1.0;
                         T.Timer := 60.0 + 60.0 * Rnd;
                      end if;
                   end;
@@ -606,5 +627,175 @@ package body Trains is
          end if;
       end loop;
    end Push;
+
+   ---------------------------------------------------------------------------
+   --  Riding
+
+   --  The station the metro stands at, or 0
+   function Stop_Here (T : Train) return Natural is
+   begin
+      if T.Kind /= Metro or else T.Phase /= Out_Bound or else T.Timer <= 0.0 then
+         return 0;
+      end if;
+      for I in 1 .. T.N_Stops loop
+         if abs (T.Stops (I) + Train_Length (T) / 2.0 - T.Front) < 1.0 then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Stop_Here;
+
+   function Near_Stop (T : Train; X, Z, Feet : Float) return Natural is
+   begin
+      for I in 1 .. T.N_Stops loop
+         declare
+            P : constant Vec3 := At_Distance (T, T.Stops (I));
+            DX : constant Float := X - P.X;
+            DZ : constant Float := Z - P.Z;
+         begin
+            if DX * DX + DZ * DZ < 22.0 * 22.0 and then Feet < P.Y - 3.0 then
+               return I;
+            end if;
+         end;
+      end loop;
+      return 0;
+   end Near_Stop;
+
+   function Under_Station (X, Z, Feet : Float) return Boolean is
+   begin
+      for T of All_Trains (1 .. Count) loop
+         if T.Kind = Metro and then Near_Stop (T, X, Z, Feet) > 0 then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Under_Station;
+
+   --  Is (X, Z) in it?  Car by car, as it follows the curves
+   function Inside (T : Train; X, Z, Feet, Half : Float) return Boolean is
+      Along : Float := 0.0;
+   begin
+      for C of Cars (T) loop
+         declare
+            L : constant Float := Car_Length (C);
+            F : constant Vec3 := At_Distance (T, T.Front - T.Dir * Along);
+            B : constant Vec3 := At_Distance (T, T.Front - T.Dir * (Along + L));
+            DX : constant Float := F.X - B.X;
+            DZ : constant Float := F.Z - B.Z;
+            DL : constant Float := Float'Max (0.01, Sqrt (DX * DX + DZ * DZ));
+            Side : constant Float := ((X - B.X) * DZ - (Z - B.Z) * DX) / DL;
+            On   : constant Float := ((X - B.X) * DX + (Z - B.Z) * DZ) / DL;
+            Rail : constant Float := 0.5 * (F.Y + B.Y);
+         begin
+            --  (the ground you walk on is smoothed: in a station at the head
+            --  of a cutting it can be some metres over the rails)
+            if abs Side < Half and then On > 0.0 and then On < DL
+              and then Feet > Rail - 2.5 and then Feet < Rail + 7.0
+            then
+               return True;
+            end if;
+            Along := Along + L + Gap;
+         end;
+      end loop;
+      return False;
+   end Inside;
+
+   function Board_At (X, Z, Feet : Float) return Natural is
+   begin
+      for I in 1 .. Count loop
+         declare
+            T : Train renames All_Trains (I);
+         begin
+            if T.Kind = Metro then
+               declare
+                  S : constant Natural := Stop_Here (T);
+               begin
+                  --  (not at the last station: it goes no further)
+                  if S > 0 and then S < T.N_Stops and then Near_Stop (T, X, Z, Feet) = S then
+                     return I;
+                  end if;
+               end;
+            elsif T.Phase = Waiting and then T.Timer > 3.0 and then Inside (T, X, Z, Feet, 2.0) then
+               return I;
+            end if;
+         end;
+      end loop;
+      return 0;
+   end Board_At;
+
+   function Is_Metro (Id : Positive) return Boolean is (All_Trains (Id).Kind = Metro);
+
+   procedure Door (Id : Positive; X, Z : out Float) is
+      T : Train renames All_Trains (Id);
+      P : constant Vec3 :=
+        (if T.Kind = Metro and then T.N_Stops > 0 then At_Distance (T, T.Stops (1))
+         else At_Distance (T, T.Front - T.Dir * (Train_Length (T) * 0.5 + 4.0)));
+   begin
+      X := P.X;
+      Z := P.Z;
+   end Door;
+
+   procedure Ride_Eye (Id : Positive; X, Z, Floor_Y, Heading : out Float) is
+      T : Train renames All_Trains (Id);
+      --  at the windscreen, the nose just behind you (inside the cab's
+      --  box you would see its walls); the front leads either way
+      Lead : constant Float := T.Front + 0.3 * T.Dir;
+      Back : constant Float := Lead - T.Dir * 4.0;
+      P : constant Vec3 := At_Distance (T, Lead);
+      Q : constant Vec3 := At_Distance (T, Back);
+   begin
+      X := P.X;
+      Z := P.Z;
+      Floor_Y := P.Y + (if T.Kind = Metro then 0.5 else 0.8);
+      Heading := Arctan (P.X - Q.X, -(P.Z - Q.Z));
+   end Ride_Eye;
+
+   function Standing (Id : Positive) return Boolean is
+      T : Train renames All_Trains (Id);
+   begin
+      return (if T.Kind = Metro then Stop_Here (T) > 0 else T.Phase = Waiting);
+   end Standing;
+
+   function Terminus (Id : Positive) return Boolean is
+      T : Train renames All_Trains (Id);
+   begin
+      return T.Kind = Metro and then Stop_Here (T) > 0 and then Stop_Here (T) = T.N_Stops;
+   end Terminus;
+
+   procedure Alight (Id : Positive; X, Z : in out Float) is
+      T : Train renames All_Trains (Id);
+   begin
+      if T.Kind = Metro then
+         --  down the stairs, in the street under the station
+         declare
+            P : constant Vec3 := At_Distance (T, T.Stops (Integer'Max (1, Stop_Here (T))));
+            Q : constant Vec3 := At_Distance (T, T.Stops (Integer'Max (1, Stop_Here (T))) + 4.0);
+            DX : constant Float := Q.X - P.X;
+            DZ : constant Float := Q.Z - P.Z;
+            DL : constant Float := Float'Max (0.01, Sqrt (DX * DX + DZ * DZ));
+         begin
+            --  (to the right of it, by its outer platform)
+            X := P.X - 4.0 * DZ / DL;
+            Z := P.Z + 4.0 * DX / DL;
+         end;
+      else
+         --  onto the platform, where you got on: out of its side
+         declare
+            L : constant Float := Train_Length (T);
+            B : constant Vec3 := At_Distance (T, T.Front - T.Dir * L);
+            F : constant Vec3 := At_Distance (T, T.Front);
+            DX : constant Float := F.X - B.X;
+            DZ : constant Float := F.Z - B.Z;
+            DL : constant Float := Float'Max (0.01, Sqrt (DX * DX + DZ * DZ));
+            Side : constant Float := ((X - B.X) * DZ - (Z - B.Z) * DX) / DL;
+            On   : constant Float := Float'Max (2.0, Float'Min (DL - 2.0, ((X - B.X) * DX + (Z - B.Z) * DZ) / DL));
+            S    : constant Float := (if Side >= 0.0 then 2.6 else -2.6);
+         begin
+            --  (Side > 0: to the left of the way it faces)
+            X := B.X + On * DX / DL + S * DZ / DL;
+            Z := B.Z + On * DZ / DL - S * DX / DL;
+         end;
+      end if;
+   end Alight;
 
 end Trains;

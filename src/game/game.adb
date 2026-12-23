@@ -393,6 +393,14 @@ package body Game is
    In_Balloon   : Boolean := False;  --  in the balloon's gondola over the Parc André-Citroën
    Cabin_Floor  : Float := 0.0;
    Boat_Deck  : Float := 0.0;
+   --  Riding a train, in its cab (Trains): which, and where you got on
+   On_Train    : Boolean := False;
+   Train_Id    : Positive := 1;
+   Train_Floor : Float := 0.0;
+   Train_Way   : Float := 0.0;     --  the way it went last frame
+   Board_X, Board_Z : Float := 0.0;
+   Off_Train_Wait : Float := 0.0;  --  just off: not straight back on
+   Under_Hinted : Boolean := False;
 
    Player   : Car.State;
    Aircraft : Plane.State;
@@ -890,6 +898,7 @@ package body Game is
                 elsif On_Tower then Tower.Top_Floor_Y
                 elsif On_Arc then Arc_Top.Roof_Y
                 elsif On_Boat then Boat_Deck
+                elsif On_Train then Train_Floor
                 elsif On_Funicular or else In_Balloon then Cabin_Floor
                 elsif Floating or else On_Roof or else Gliding then Feet_Y
                 else Terrain.Height (Walk_X, Walk_Z))
@@ -1642,6 +1651,22 @@ package body Game is
       Announce_Timer := 2.0;
       Street_Timer := 1.0;
    end Down_The_Arc;
+
+   --  Off the train: on its platform, or down in the street
+   procedure Off_The_Train (Text : String) is
+   begin
+      On_Train := False;
+      Trains.Ride (0);
+      Walk_X := Board_X;
+      Walk_Z := Board_Z;
+      Trains.Alight (Train_Id, Walk_X, Walk_Z);
+      Walk_Pitch := 0.0;
+      Off_Train_Wait := 30.0;
+      Under_Hinted := True;
+      Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text);
+      Announce_Timer := 3.0;
+      Street_Timer := 1.0;
+   end Off_The_Train;
 
    procedure Toggle_Walk is separate;
 
@@ -3525,7 +3550,7 @@ package body Game is
    procedure Toggle_Float is
    begin
       if not Walking or else Gliding or else In_Museum or else In_Hall_B or else In_Room or else On_Tower
-        or else On_Arc or else On_Boat or else On_Funicular or else In_Balloon
+        or else On_Arc or else On_Boat or else On_Funicular or else In_Balloon or else On_Train
       then
          return;
       end if;

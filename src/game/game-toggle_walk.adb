@@ -98,6 +98,14 @@ begin
       Go_Down;
    elsif On_Arc then
       Down_The_Arc;
+   elsif On_Train then
+      if Trains.Standing (Train_Id) then
+         Off_The_Train ((if Trains.Is_Metro (Train_Id) then "Off, and down the stairs to the street"
+                         else "Off the train, on the platform"));
+      else
+         Say ((if Trains.Is_Metro (Train_Id) then "Not between stations: wait for the next one"
+               else "Not while it runs: you get off back at the platform"), 3.0);
+      end if;
    elsif On_Boat then
       On_Boat := False;
       Boats.Ashore (Walk_X, Walk_Z);

@@ -23,6 +23,10 @@ begin
           & "  mouse            look all round" & LF
           & "  W / S, A / D     walk round the platform" & LF
           & "  Q                the lift down" & LF & LF
+        elsif Walking and then On_Train then
+          Head ("In the cab of a train")
+          & "  mouse            look all round" & LF
+          & "  Q                off, when it stands at a station" & LF & LF
         elsif Walking and then On_Boat then
           Head ("Aboard a bateau-mouche")
           & "  mouse            look all round" & LF
