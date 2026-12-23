@@ -248,6 +248,7 @@ begin
          Garden_Chairs.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, Cam_Pos, Hour, Rain_Amount);
          Petanque.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, Cam_Pos, Hour, Rain_Amount);
          Puces.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, Cam_Pos, Hour);
+         Menagerie.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, Cam_Pos);
          Set (WU.Car_Color, Car_Color);
          Seasons.Draw (WU.Model, WU.Car_Color, Cam_Pos);
          Closures.Draw (WU.Model, WU.Car_Color, WU.Extra_Color, WU.Extra_Color2, WU.Extra_Color, Cam_Pos, Time);

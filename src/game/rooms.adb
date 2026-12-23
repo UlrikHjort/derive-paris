@@ -17,6 +17,8 @@ with Hall_E;
 with Hall_F;
 with Metro;
 with Pantheon;
+with Serres;
+with Almanac;
 with Meshes;
 with Shaders;
 with Sound;
@@ -178,7 +180,7 @@ package body Rooms is
    procedure Mark (K : Room_Kind; X, Z : out Float; Found : out Boolean) is
       LX, LZ : Long_Float;
    begin
-      if K = Room_Metro or else K = Room_Pantheon then
+      if K = Room_Metro or else K = Room_Pantheon or else K = Room_Serres then
          X := 0.0;
          Z := 0.0;
          Found := False;
@@ -196,6 +198,7 @@ package body Rooms is
      (case Kind is
          when Room_Metro => Metro.Floor_Y,
          when Room_Pantheon => Pantheon.Floor_Y,
+         when Room_Serres => Serres.Floor_Y,
          when Room_E => Hall_E.Floor_Y,
          when Room_F => Hall_F.Floor_Y,
          when others => Origin.Y);
@@ -204,10 +207,10 @@ package body Rooms is
    --  the size of each room: along X from the door, across Z
    function Length_Of return Float is
      (case Kind is when Room_A => 64.0, when Room_B => 24.0, when Room_C => 14.0, when Room_D => 33.0,
-                   when Room_E | Room_F | Room_Metro | Room_Pantheon => 76.0);
+                   when Room_E | Room_F | Room_Metro | Room_Pantheon | Room_Serres => 76.0);
    function Half_W return Float is
      (case Kind is when Room_A => 14.0, when Room_B => 10.0, when Room_C => 7.0, when Room_D => 16.5,
-                   when Room_E | Room_F | Room_Metro | Room_Pantheon => 5.0);
+                   when Room_E | Room_F | Room_Metro | Room_Pantheon | Room_Serres => 5.0);
 
    ---------------------------------------------------------------------------
    --  Shapes
@@ -617,13 +620,16 @@ package body Rooms is
    procedure Enter (K : Room_Kind; From_X, From_Z, From_Yaw : Float) is
       X, Z : Long_Float;
    begin
-      if K = Room_Metro or else K = Room_Pantheon then
+      if K = Room_Metro or else K = Room_Pantheon or else K = Room_Serres then
          Kind := K;
          Back_X := From_X;
          Back_Z := From_Z;
          Back_Yaw := From_Yaw;
          if K = Room_Metro then
             Metro.Enter (From_X, From_Z);
+         elsif K = Room_Serres then
+            --  (from the cold of the autumn, winter and spring)
+            Serres.Enter (From_X, From_Z, Cold => Almanac.Month >= 10 or else Almanac.Month <= 4);
          else
             Pantheon.Enter (From_X, From_Z);
          end if;
@@ -665,6 +671,10 @@ package body Rooms is
          Pantheon.Entrance (X, Z, Yaw);
          return;
       end if;
+      if Kind = Room_Serres then
+         Serres.Entrance (X, Z, Yaw);
+         return;
+      end if;
       if Kind = Room_Metro then
          Metro.Entrance (X, Z, Yaw);
          return;
@@ -695,6 +705,10 @@ package body Rooms is
    begin
       if Kind = Room_Pantheon then
          Pantheon.Way_Out (X, Z, Yaw);
+         return;
+      end if;
+      if Kind = Room_Serres then
+         Serres.Way_Out (X, Z, Yaw);
          return;
       end if;
       if Kind = Room_Metro then
@@ -732,6 +746,10 @@ package body Rooms is
    begin
       if Kind = Room_Pantheon then
          Pantheon.Keep_Inside (X, Z);
+         return;
+      end if;
+      if Kind = Room_Serres then
+         Serres.Keep_Inside (X, Z);
          return;
       end if;
       if Kind = Room_Metro then
@@ -796,6 +814,9 @@ package body Rooms is
       if Kind = Room_Pantheon then
          return Pantheon.At_Exit (X, Z);
       end if;
+      if Kind = Room_Serres then
+         return Serres.At_Exit (X, Z);
+      end if;
       if Kind = Room_Metro then
          return Metro.At_Exit (X, Z);
       elsif Kind = Room_E then
@@ -831,6 +852,7 @@ package body Rooms is
      (case Kind is
          when Room_E => Hall_E.Caption (X, Z, Yaw),
          when Room_Pantheon => Pantheon.Caption (X, Z, Yaw),
+         when Room_Serres => Serres.Caption (X, Z, Yaw),
          when Room_F => Hall_F.Caption (X, Z, Yaw),
          when others => "");
 
@@ -838,6 +860,10 @@ package body Rooms is
    begin
       if Kind = Room_Pantheon then
          Pantheon.Update (Dt, X, Z);
+         return;
+      end if;
+      if Kind = Room_Serres then
+         Serres.Update (Dt, X, Z);
          return;
       end if;
       if Kind = Room_Metro then
@@ -881,6 +907,9 @@ package body Rooms is
       if Kind = Room_Pantheon then
          return Pantheon.Status;
       end if;
+      if Kind = Room_Serres then
+         return "";
+      end if;
       if Kind = Room_Metro then
          return Metro.Status;
       end if;
@@ -901,17 +930,17 @@ package body Rooms is
                return "<span font_family='serif' size='large'><i>" & To_String (Data (Kind).Note) & "</i></span>";
             end if;
             return "";
-         when Room_C | Room_E | Room_F | Room_Metro | Room_Pantheon =>
+         when Room_C | Room_E | Room_F | Room_Metro | Room_Pantheon | Room_Serres =>
             return "";
       end case;
    end Status;
 
    function Heading return String is
-     (if Kind = Room_Pantheon then Pantheon.Heading elsif Kind = Room_Metro then Metro.Heading else To_String (Data (Kind).Head));
+     (if Kind = Room_Pantheon then Pantheon.Heading elsif Kind = Room_Serres then Serres.Heading elsif Kind = Room_Metro then Metro.Heading else To_String (Data (Kind).Head));
    function Arrival return String is
-     (if Kind = Room_Pantheon then Pantheon.Arrival elsif Kind = Room_Metro then Metro.Arrival else To_String (Data (Kind).Arrive));
+     (if Kind = Room_Pantheon then Pantheon.Arrival elsif Kind = Room_Serres then Serres.Arrival elsif Kind = Room_Metro then Metro.Arrival else To_String (Data (Kind).Arrive));
    function Leaving return String is
-     (if Kind = Room_Pantheon then Pantheon.Leaving elsif Kind = Room_Metro then Metro.Leaving else To_String (Data (Kind).Leave));
+     (if Kind = Room_Pantheon then Pantheon.Leaving elsif Kind = Room_Serres then Serres.Leaving elsif Kind = Room_Metro then Metro.Leaving else To_String (Data (Kind).Leave));
 
    function Key (K : Natural) return Boolean is
      (Kind = Room_Metro and then Metro.Key (K));
@@ -924,6 +953,10 @@ package body Rooms is
    begin
       if Kind = Room_Pantheon then
          Pantheon.Draw (Model, Paint, Skin, Gallery);
+         return;
+      end if;
+      if Kind = Room_Serres then
+         Serres.Draw (Model, Paint, Skin, Gallery);
          return;
       end if;
       if Kind = Room_Metro then
@@ -950,7 +983,7 @@ package body Rooms is
             when Room_B => Build_B;
             when Room_C => Build_C;
             when Room_D => Build_D;
-            when Room_E | Room_F | Room_Metro | Room_Pantheon => null;
+            when Room_E | Room_F | Room_Metro | Room_Pantheon | Room_Serres => null;
          end case;
          Meshes.Finish (Hall);
          Built := True;
@@ -1031,7 +1064,7 @@ package body Rooms is
                   end if;
                end loop;
             end if;
-         when Room_E | Room_F | Room_Metro | Room_Pantheon =>
+         when Room_E | Room_F | Room_Metro | Room_Pantheon | Room_Serres =>
             null;
       end case;
       Shaders.Set (Gallery, 0.0);

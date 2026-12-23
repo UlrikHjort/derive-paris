@@ -63,6 +63,7 @@ begin
           & "  Space            by the Petite Ceinture: down to it, up again" & LF
           & "  Space            by a café terrace: sit down at a table" & LF
           & "  Space            under the Panthéon's portico (10:00-18:00): go in" & LF
+          & "  Space            at the door of the Grandes Serres (10:00-17:00): go in" & LF
           & "  Space            at a stall of the Puces de Saint-Ouen (Sat-Mon): ask the price;" & LF
           & "                   then Space to make your offer as it swings" & LF
           & "  Space            by the pétanque (Place Dauphine, Arènes de Lutèce; afternoons): join in;" & LF

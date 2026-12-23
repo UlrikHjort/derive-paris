@@ -373,6 +373,21 @@ tables, facing the street as Parisians do.  The waiter comes for your order,
 and brings a coffee; while you sit over it the time goes by faster, the light
 changes and the street goes by.  **Space**, or a step, gets you up again.
 
+### The Jardin des Plantes: the Ménagerie and the Grandes Serres
+
+In the Ménagerie, opened in 1794 and one of the oldest zoos in the
+world, wallabies sit about their lawn and now and then hop off
+somewhere else; red pandas sleep on their climbing logs (one of them
+pads up and down the log by day); and birds wheel under the iron of the
+great aviary.  Walk up and you are told what you are looking at.
+
+On the garden's south side, **Space** at the door of the great
+glasshouse (10:00 to 17:00) takes you into the tropical rainforest of
+the Jardin d'hiver of 1937: a boardwalk under a vault of glass, palms,
+banana plants and tree ferns, a pool and its waterfall down the rocks.
+Come in from the cold (October to April) and the lens mists over, milky
+white, and clears as it warms; the air stays damp.
+
 ### The flea market at Saint-Ouen
 
 On Saturdays, Sundays and Mondays from 10:00 to 18:00 the alley of the

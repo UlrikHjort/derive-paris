@@ -51,7 +51,9 @@ with Config;
 with Funicular;
 with Gamepad;
 with Garden_Chairs;
+with Menagerie;
 with Pantheon;
+with Serres;
 with Petanque;
 with Puces;
 with Trains;
@@ -420,7 +422,8 @@ package body Game is
    --  circle; how hard you are swinging (0 .. 1, held Space), and whether
    --  you were in the circle last tick
    Rush_Told    : Boolean := False;
-   Pantheon_Hinted : Boolean := False;   --  by its doors, said   --  the jam on the Périphérique, said
+   Pantheon_Hinted : Boolean := False;   --  by its doors, said
+   Serres_Hinted   : Boolean := False;   --  by the glasshouse door   --  the jam on the Périphérique, said
    Boule_Hinted : Boolean := False;
    Boule_Power  : Float := 0.0;
    Boule_Rising : Boolean := True;
@@ -1022,6 +1025,12 @@ package body Game is
          end if;
       end;
       Fog_Density := Fog_Base * (if Visiting or else On_Tower or else On_Arc or else Gliding then 0.4 else 1.0) * (1.0 + 2.5 * Rain_Amount + 3.5 * Snow_Amount);
+      --  in the glasshouse: the wet air, and a misted lens fresh from the
+      --  cold, milky white
+      if In_Room and then Rooms."=" (Rooms.Current, Rooms.Room_Serres) then
+         Fog_Density := Serres.Fog;
+         Sky_Horizon := Mix (Sky_Horizon, Vec3'(0.86, 0.90, 0.86), 0.85);
+      end if;
    end Compute_Lighting;
 
    function Light_View_Proj return Mat4 is

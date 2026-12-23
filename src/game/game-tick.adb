@@ -999,6 +999,7 @@ begin
          Balloon.Update (Dt);
          Match.Update (Dt, Hour, Cam_Pos);
          Petanque.Update (Dt, Hour, Rain_Amount, Cam_Pos);
+         Menagerie.Update (Dt, Hour, Cam_Pos);
          declare
             Text : String (1 .. 300);
             Last : Natural;

@@ -270,6 +270,41 @@ begin
       Enter_Room (Rooms.Room_Metro);   --  down into the metro
       return;
    end if;
+   --  the animals of the Ménagerie, told as you come up to them
+   if not In_Room and then not In_Museum and then not In_Hall_B then
+      declare
+         T : constant String := Menagerie.Told (Walk_X, Walk_Z);
+      begin
+         if T /= "" then
+            Announce := Ada.Strings.Unbounded.To_Unbounded_String (T);
+            Announce_Timer := 5.0;
+            Street_Timer := 1.0;
+         end if;
+      end;
+   end if;
+   --  the Grandes Serres of the Jardin des Plantes: Space at the door
+   if not In_Museum and then not In_Hall_B and then not In_Room and then not On_Tower
+     and then not On_Arc and then not On_Roof and then Serres.At_Door (Walk_X, Walk_Z)
+   then
+      if Keys.Space and then not Space_Was then
+         Space_Was := True;
+         if Serres.Open (Hour) then
+            Enter_Room (Rooms.Room_Serres);
+            return;
+         end if;
+         Announce := Ada.Strings.Unbounded.To_Unbounded_String ("The glasshouses are closed: open from 10:00 to 17:00");
+         Announce_Timer := 3.0;
+         Street_Timer := 1.0;
+      elsif not Serres_Hinted then
+         Serres_Hinted := True;
+         Announce := Ada.Strings.Unbounded.To_Unbounded_String
+           ("The Grandes Serres, the glasshouses (Space: go in, into the tropical rainforest)");
+         Announce_Timer := 3.0;
+         Street_Timer := 1.0;
+      end if;
+   else
+      Serres_Hinted := False;
+   end if;
    --  the Panthéon: Space under its portico to go in (in the day)
    if not In_Museum and then not In_Hall_B and then not In_Room and then not On_Tower
      and then not On_Arc and then not On_Roof and then Pantheon.At_Door (Walk_X, Walk_Z)
