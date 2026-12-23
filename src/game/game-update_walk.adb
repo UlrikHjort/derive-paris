@@ -290,7 +290,7 @@ begin
          Space_Was := Keys.Space;
          Ceinture.Nearest (Walk_X, Walk_Z, 11.0, Found, Bed, Across, Tun, TX, TZ, PX, PZ);
          if On_Bed then
-            if Press and then Ground - Bed_Y > 0.8 then
+            if Press then
                --  up the steps, out to whichever side is free
                for K in 1 .. 2 loop
                   declare
@@ -298,7 +298,9 @@ begin
                      CX : constant Float := PX - S * 10.0 * TZ;
                      CZ : constant Float := PZ + S * 10.0 * TX;
                   begin
-                     if not World.Obstacle_At (CX, Terrain.Height (CX, CZ) + 1.0, CZ, 0.5) then
+                     if Terrain.Height (CX, CZ) - Bed_Y > 0.8
+                       and then not World.Obstacle_At (CX, Terrain.Height (CX, CZ) + 1.0, CZ, 0.5)
+                     then
                         Walk_X := CX;
                         Walk_Z := CZ;
                         On_Bed := False;
@@ -390,9 +392,42 @@ begin
                Found, Tun : Boolean;
                Bed, Across, TX, TZ, PX, PZ : Float;
             begin
-               Ceinture.Nearest (Walk_X, Walk_Z, 3.2, Found, Bed, Across, Tun, TX, TZ, PX, PZ);
+               Ceinture.Nearest (Walk_X, Walk_Z, 4.0, Found, Bed, Across, Tun, TX, TZ, PX, PZ);
+               --  (and keep a metre from a tunnel's wall)
                if Found and then not Tun then
+                  declare
+                     F2 : Boolean;
+                     B2, A2, X2, Z2, P2X, P2Z : Float;
+                     M  : constant Float := Sqrt ((Walk_X - Was_X) ** 2 + (Walk_Z - Was_Z) ** 2);
+                  begin
+                     if M > 0.0001 then
+                        Ceinture.Nearest (Walk_X + (Walk_X - Was_X) / M, Walk_Z + (Walk_Z - Was_Z) / M, 4.0,
+                                          F2, B2, A2, Tun, X2, Z2, P2X, P2Z);
+                        Tun := F2 and then Tun;
+                     end if;
+                  end;
+               end if;
+               if Found and then not Tun then
+                  --  no more than 2.2 m off it: between two tracks, but not
+                  --  into a platform; along that edge, not stuck on it
+                  if Across > 2.2 then
+                     Walk_X := PX + (Walk_X - PX) * 2.2 / Across;
+                     Walk_Z := PZ + (Walk_Z - PZ) * 2.2 / Across;
+                  end if;
                   Bed_Y := Bed;
+                  --  by one of its old stations
+                  declare
+                     St : constant Natural := Ceinture.Station_Near (Walk_X, Walk_Z);
+                  begin
+                     if St /= Bed_Station and then St /= 0 then
+                        Announce := Ada.Strings.Unbounded.To_Unbounded_String
+                          (Ceinture_Stations.Stations (St).Name.all & ": "
+                           & Ceinture_Stations.Stations (St).Story.all);
+                        Announce_Timer := 6.0;
+                        Street_Timer := 1.0;
+                     end if;
+                     Bed_Station := St;
+                  end;
                elsif Found then
                   Walk_X := Was_X;
                   Walk_Z := Was_Z;

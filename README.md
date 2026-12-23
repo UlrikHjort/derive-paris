@@ -356,7 +356,12 @@ too, with its tracks rusty and overgrown, down in its cuttings between stone
 walls, and its tunnels walled up.  Walking by a cutting's parapet, press
 **Space** to go down the steps to its track bed, and walk along it; **Space**
 again takes you back up to the street, and where the line comes up level with
-the street you just walk on and off it.  It comes from OpenStreetMap
+the street you just walk on and off it.  On a Vélib', stop by the parapet
+and press **Space** to carry the bike down, and ride along the old tracks; stop
+and press **Space** again to carry it back up.  By its old stations, whose
+buildings still stand (the Gare du boulevard Ornano, now La REcyclerie; the
+Gare de Charonne; the Gare de l'avenue de Saint-Ouen...), the platforms are
+still there beside the tracks, and you hear what became of the station.  It comes from OpenStreetMap
 (`data/osm/ceinture.osm`, downloaded once by `make tiles`), and its floor from
 the elevation data; if your tiles are older than this, run `make tiles` to see
 it.
@@ -649,7 +654,7 @@ OpenStreetMap data.
 
 Debug options for screenshots: `PARIS_SHOT=file.ppm`, `PARIS_SPAWN`,
 `PARIS_CAM`, `PARIS_DRONE`, `PARIS_FLY`, `PARIS_TIME`, `PARIS_RAIN`,
-`PARIS_ZOOM`, `PARIS_TILES`, `PARIS_TELEPORT`, `PARIS_WAV`, `PARIS_COMPASS_PNG`, `PARIS_HELP_PNG`, `PARIS_LIST_PNG`, `PARIS_RECORD`, `PARIS_DATE`, `PARIS_FIREWORKS`, `PARIS_STRIKE`, `PARIS_SANTA`, `PARIS_GHOST`, `PARIS_UFO`, `PARIS_PEAL`, `PARIS_FREEZE`, `PARIS_SURPRISE`, `PARIS_WALK`, `PARIS_ORBIT`, `PARIS_SHOT_PNG` (with the overlays), `PARIS_BURNOUT`, `PARIS_NOWHEEL`, `PARIS_NAV`, `PARIS_MAP_PNG`, `PARIS_PROFILE`, `PARIS_FOOT` (on foot at "lat lon heading"), `PARIS_HOLD` ("from to space|w", keys held) (see `src/game/game.adb`).
+`PARIS_ZOOM`, `PARIS_TILES`, `PARIS_TELEPORT`, `PARIS_WAV`, `PARIS_COMPASS_PNG`, `PARIS_HELP_PNG`, `PARIS_LIST_PNG`, `PARIS_RECORD`, `PARIS_DATE`, `PARIS_FIREWORKS`, `PARIS_STRIKE`, `PARIS_SANTA`, `PARIS_GHOST`, `PARIS_UFO`, `PARIS_PEAL`, `PARIS_FREEZE`, `PARIS_SURPRISE`, `PARIS_WALK`, `PARIS_ORBIT`, `PARIS_SHOT_PNG` (with the overlays), `PARIS_BURNOUT`, `PARIS_NOWHEEL`, `PARIS_NAV`, `PARIS_MAP_PNG`, `PARIS_PROFILE`, `PARIS_FOOT` (on foot at "lat lon heading"), `PARIS_HOLD` ("from to space|w", keys held; `PARIS_FOOT` also moves a Vélib' from `PARIS_VELIB` there) (see `src/game/game.adb`).
 
 ## License
 

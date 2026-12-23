@@ -4,6 +4,7 @@
 --
 with Ada.Numerics.Elementary_Functions;
 
+with Ceinture;
 with Meshes;
 with Terrain;
 with World;
@@ -24,11 +25,15 @@ package body Car is
    function Forward (S : State) return Vec3 is
      ((Sin (S.Heading), 0.0, -Cos (S.Heading)));
 
+   --  The ground under S: the street's, or down on the Petite Ceinture
+   function Ground_H (S : State; X, Z : Float) return Float is
+     (if S.Bed then Ceinture.Bed_At (X, Z, Default => Terrain.Height (X, Z)) else Terrain.Height (X, Z));
+
    function Wheel_At (S : State; Side, Along : Float) return Vec3 is
       X : constant Float := S.X + Cos (S.Heading) * Side + Sin (S.Heading) * Along;
       Z : constant Float := S.Z + Sin (S.Heading) * Side - Cos (S.Heading) * Along;
    begin
-      return (X, Terrain.Height (X, Z) + S.Lift, Z);
+      return (X, Ground_H (S, X, Z) + S.Lift, Z);
    end Wheel_At;
 
    function Rear_Wheel (S : State; Right : Boolean) return Vec3 is
@@ -45,13 +50,13 @@ package body Car is
    procedure Settle (S : in out State; Grade : out Float) is
       FX : constant Float := Sin (S.Heading);
       FZ : constant Float := -Cos (S.Heading);
-      Front : constant Float := Terrain.Height (S.X + 1.4 * FX, S.Z + 1.4 * FZ);
-      Back  : constant Float := Terrain.Height (S.X - 1.4 * FX, S.Z - 1.4 * FZ);
-      Right : constant Float := Terrain.Height (S.X - 0.8 * FZ, S.Z + 0.8 * FX);
-      Left  : constant Float := Terrain.Height (S.X + 0.8 * FZ, S.Z - 0.8 * FX);
+      Front : constant Float := Ground_H (S, S.X + 1.4 * FX, S.Z + 1.4 * FZ);
+      Back  : constant Float := Ground_H (S, S.X - 1.4 * FX, S.Z - 1.4 * FZ);
+      Right : constant Float := Ground_H (S, S.X - 0.8 * FZ, S.Z + 0.8 * FX);
+      Left  : constant Float := Ground_H (S, S.X + 0.8 * FZ, S.Z - 0.8 * FX);
    begin
       Grade := (Front - Back) / 2.8;
-      S.Ground := Terrain.Height (S.X, S.Z);
+      S.Ground := Ground_H (S, S.X, S.Z);
       S.Pitch := Arctan (Grade);
       S.Roll := Arctan ((Right - Left) / 1.6);
    end Settle;
@@ -430,7 +435,12 @@ package body Car is
             Hit : Boolean;
             NX, NZ : Float;
          begin
-            World.Collide (CX, CZ, Radius, Hit, NX, NZ);
+            --  (down on the track bed the game keeps it there)
+            if S.Bed then
+               Hit := False;
+            else
+               World.Collide (CX, CZ, Radius, Hit, NX, NZ);
+            end if;
             if Hit then
                S.X := CX - FX;
                S.Z := CZ - FZ;
@@ -441,7 +451,7 @@ package body Car is
 
       --  Kerbs: the body rides 14 cm higher on the sidewalk; climbing the
       --  kerb at speed gives a jolt and costs some speed
-      S.On_Road := World.On_Road (S.X, S.Z);
+      S.On_Road := S.Bed or else World.On_Road (S.X, S.Z);
       S.Kerb_Jolt := 0.0;
       if Was_On_Road and then not S.On_Road and then abs S.Speed > 2.0 then
          S.Kerb_Jolt := 0.2 + 0.03 * abs S.Speed;

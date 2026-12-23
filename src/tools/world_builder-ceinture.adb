@@ -319,22 +319,86 @@ procedure Ceinture (Plan : Boolean) is
 
 begin
    if not Plan then
-      --  each tunnel's mouth: a dark arch in the cutting's end wall
+      --  each tunnel's mouth: a dark round-topped arch in the cutting's end
+      --  wall; where both tracks go in side by side, one wide arch for both
       Lift_Mode := Absolute;
-      for M of Ceinture_Mouths loop
-         if In_Data (M.P.X, M.P.Z) then
-            declare
-               R  : constant P2 := Right_Of (M.Dir);
-               F  : constant P2 := M.P - 0.05 * M.Dir;
-               A  : constant P2 := F - 2.6 * R;
-               B  : constant P2 := F + 2.6 * R;
-               Tl : Tile_Builder renames Tile_At (M.P).all;
-               function Pt (P : P2; Y : Long_Float) return V3 is ((P.X, Y, P.Z));
-            begin
-               Solid_Quad (Tl, Pt (B, M.Y - 0.1), Pt (A, M.Y - 0.1), Pt (A, M.Y + 4.8), Pt (B, M.Y + 4.8),
-                     (-M.Dir.X, 0.0, -M.Dir.Z), 0.0, 5.2, 0.0, 4.9, Mat_Black, 0.0);
-            end;
-         end if;
+      declare
+         Done : array (Ceinture_Mouths.First_Index .. Ceinture_Mouths.Last_Index) of Boolean :=
+           (others => False);
+      begin
+         for I in Done'Range loop
+            if not Done (I) and then In_Data (Ceinture_Mouths (I).P.X, Ceinture_Mouths (I).P.Z) then
+               declare
+                  M  : constant Ceinture_Mouth := Ceinture_Mouths (I);
+                  R  : constant P2 := Right_Of (M.Dir);
+                  Lo : Long_Float := -2.6;   --  across, from M.P
+                  Hi : Long_Float := 2.6;
+                  Y  : Long_Float := M.Y;
+               begin
+                  for J in I + 1 .. Done'Last loop
+                     declare
+                        O : constant Ceinture_Mouth := Ceinture_Mouths (J);
+                        D : constant P2 := O.P - M.P;
+                        Across : constant Long_Float := D.X * R.X + D.Z * R.Z;
+                     begin
+                        if not Done (J) and then Dist (O.P, M.P) < 8.0
+                          and then O.Dir.X * M.Dir.X + O.Dir.Z * M.Dir.Z > 0.7
+                        then
+                           Done (J) := True;
+                           Lo := Long_Float'Min (Lo, Across - 2.6);
+                           Hi := Long_Float'Max (Hi, Across + 2.6);
+                           Y := Long_Float'Min (Y, O.Y);
+                        end if;
+                     end;
+                  end loop;
+                  declare
+                     F    : constant P2 := M.P - 0.05 * M.Dir;
+                     Mid  : constant P2 := F + (0.5 * (Lo + Hi)) * R;
+                     W    : constant Long_Float := 0.5 * (Hi - Lo);
+                     Side : constant Long_Float := 3.0;              --  straight up to here
+                     Rise : constant Long_Float := Long_Float'Min (W, 2.8);   --  then the vault
+                     Tl   : Tile_Builder renames Tile_At (Mid).all;
+                     function Pt (P : P2; H : Long_Float) return V3 is ((P.X, Y + H, P.Z));
+                     procedure Both (A, B, C : V3) is
+                     begin
+                        Solid_Tri (Tl, A, B, C, Mat_Black, 0.0);
+                        Solid_Tri (Tl, A, C, B, Mat_Black, 0.0);
+                     end Both;
+                     Segs : constant := 12;
+                  begin
+                     Both (Pt (Mid - W * R, -0.1), Pt (Mid + W * R, -0.1), Pt (Mid + W * R, Side));
+                     Both (Pt (Mid - W * R, -0.1), Pt (Mid + W * R, Side), Pt (Mid - W * R, Side));
+                     for K in 0 .. Segs - 1 loop
+                        declare
+                           A0 : constant Long_Float := Ada.Numerics.Pi * Long_Float (K) / Long_Float (Segs);
+                           A1 : constant Long_Float := Ada.Numerics.Pi * Long_Float (K + 1) / Long_Float (Segs);
+                        begin
+                           Both (Pt (Mid, Side),
+                                 Pt (Mid + (W * Cos (A0)) * R, Side + Rise * Sin (A0)),
+                                 Pt (Mid + (W * Cos (A1)) * R, Side + Rise * Sin (A1)));
+                        end;
+                     end loop;
+                  end;
+               end;
+            end if;
+         end loop;
+      end;
+      --  and the old stations' platforms
+      for Pf of Ceinture_Platforms loop
+         declare
+            M : constant P2 := 0.5 * (Pf.A + Pf.B);
+         begin
+            if In_Data (M.X, M.Z) then
+               declare
+                  Tl : Tile_Builder renames Tile_At (M).all;
+               begin
+                  --  (a little longer, so the pieces meet on the curves)
+                  Prism (Tl, Strip (Pf.A - 0.3 * Unit (Pf.B - Pf.A), Pf.B + 0.3 * Unit (Pf.B - Pf.A),
+                                    Pf.Side, Pf.Off, Half - Pf.Off),
+                         Pf.Y - 1.2, Pf.Y, Mat_Stone, 0.0);
+               end;
+            end if;
+         end;
       end loop;
       Follow_Ground;
       return;
@@ -489,5 +553,81 @@ begin
    --  (the floors all found: where two tracks share a cutting, its own)
    for C of Chains loop
       Write_Line (C.S, C.Name);
+   end loop;
+
+   --  the old stations' platforms: by each track that passes within 70 m
+   --  of one, 80 m of platform on its outer side (away from the other
+   --  track, else towards the station), out to the cutting's wall, a metre
+   --  above the bed
+   for St of Ceinture_Stations.Stations loop
+      declare
+         SX, SZ : Long_Float;
+      begin
+         Geo.To_Local (St.Lat, St.Lon, SX, SZ);
+         for C in Chains.First_Index .. Chains.Last_Index loop
+            declare
+               S    : Sample_Vectors.Vector renames Chains (C).S;
+               Best : Long_Float := 70.0;
+               At_I : Natural := 0;
+            begin
+               for I in S.First_Index .. S.Last_Index loop
+                  if not S (I).Tunnel and then Dist (S (I).P, (SX, SZ)) < Best then
+                     Best := Dist (S (I).P, (SX, SZ));
+                     At_I := I;
+                  end if;
+               end loop;
+               if At_I > S.First_Index and then At_I < S.Last_Index
+                 and then In_Data (S (At_I).P.X, S (At_I).P.Z)
+               then
+                  declare
+                     Dir : constant P2 := Unit (S (At_I + 1).P - S (At_I - 1).P);
+                     R   : constant P2 := Right_Of (Dir);
+                     --  which side of it another track runs, within 9 m (0: none)
+                     function Other_Side return Long_Float is
+                        Best : Long_Float := 9.0;
+                        Side : Long_Float := 0.0;
+                     begin
+                        for D in Chains.First_Index .. Chains.Last_Index loop
+                           if D /= C then
+                              for X of Chains (D).S loop
+                                 if Dist (X.P, S (At_I).P) < Best then
+                                    Best := Dist (X.P, S (At_I).P);
+                                    Side := (if (X.P.X - S (At_I).P.X) * R.X + (X.P.Z - S (At_I).P.Z) * R.Z >= 0.0
+                                             then 1.0 else -1.0);
+                                 end if;
+                              end loop;
+                           end if;
+                        end loop;
+                        return Side;
+                     end Other_Side;
+                     Other : constant Long_Float := Other_Side;
+                     Way : constant P2 := (SX, SZ) - S (At_I).P;
+                     Out_Side : constant Long_Float :=
+                       (if Other /= 0.0 then -Other
+                        elsif Way.X * R.X + Way.Z * R.Z >= 0.0 then 1.0 else -1.0);
+                     First : constant Positive := Positive'Max (S.First_Index, At_I - 10);
+
+                     Last  : constant Positive := Positive'Min (S.Last_Index, At_I + 10);
+                  begin
+                     for I in First .. Last - 1 loop
+                        if not S (I).Tunnel and then not S (I + 1).Tunnel
+                          and then not S (I).Bridge and then not S (I + 1).Bridge
+                        then
+                           declare
+                              D : constant P2 := Unit (S (I + 1).P - S (I).P);
+                           begin
+                              Ceinture_Platforms.Append
+                                ((A => S (I).P, B => S (I + 1).P,
+                                  Side => Out_Side * Right_Of (D),
+                                  Off => 2.4,
+                                  Y => Lowest_Floor (S (I).P, S (I).Bed) + 0.9));
+                           end;
+                        end if;
+                     end loop;
+                  end;
+               end if;
+            end;
+         end loop;
+      end;
    end loop;
 end Ceinture;

@@ -58,6 +58,7 @@ package Car is
       Power_Brake : Boolean := False;  --  automatic: throttle against the brake
       Last_Lever  : Integer := 99;     --  shifter position last step (99: just placed)
       Ground   : Float := 0.0;      --  height of the ground under the car
+      Bed      : Boolean := False;  --  (a Vélib') down on the Petite Ceinture's track bed
       Pitch    : Float := 0.0;      --  nose up, radians (hills)
       Roll     : Float := 0.0;      --  right side up, radians
       Leaning  : Float := 0.0;      --  a two-wheeler's lean into the turn, radians

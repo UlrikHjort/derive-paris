@@ -22,4 +22,10 @@ package Ceinture is
                       PX, PZ : out Float);    --  along it (a unit)
    --  The nearest point of the line within Reach of (X, Z): (PX, PZ)
 
+   function Bed_At (X, Z : Float; Default : Float) return Float;
+   --  The bed's height by (X, Z), within 6 m of the line; else Default
+
+   function Station_Near (X, Z : Float; Reach : Float := 90.0) return Natural;
+   --  Which of Ceinture_Stations.Stations stands within Reach (0: none)
+
 end Ceinture;

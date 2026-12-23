@@ -68,21 +68,28 @@ begin
    if Ready and then Frame_Number = 30 and then Env ("PARIS_TELEPORT") /= "" then
       Teleport (Places (Integer'Value (Env ("PARIS_TELEPORT"))));
    end if;
-   --  PARIS_FOOT="lat lon heading": on foot there (testing)
-   if Ready and then Frame_Number = 30 and then Env ("PARIS_FOOT") /= "" then
+   --  PARIS_FOOT="lat lon heading": on foot there (testing); on a Vélib'
+   --  (PARIS_VELIB), the bike there at frame 60
+   if Ready and then Env ("PARIS_FOOT") /= ""
+     and then (Frame_Number = 30 or else (Frame_Number = 60 and then Riding_Velib))
+   then
       declare
          T  : constant String := Env ("PARIS_FOOT");
          G1 : constant Natural := Ada.Strings.Fixed.Index (T, " ");
          G2 : constant Natural := Ada.Strings.Fixed.Index (T (G1 + 1 .. T'Last), " ");
          X, Z : Long_Float;
       begin
-         if not Walking then
-            Toggle_Walk;
-         end if;
          Geo.To_Local (Long_Float'Value (T (T'First .. G1 - 1)), Long_Float'Value (T (G1 + 1 .. G2 - 1)), X, Z);
-         Walk_X := Float (X);
-         Walk_Z := Float (Z);
-         Walk_Yaw := Float'Value (T (G2 + 1 .. T'Last)) * Ada.Numerics.Pi / 180.0;
+         if Riding_Velib then
+            Player := Car.On_Ground (Float (X), Float (Z), Float'Value (T (G2 + 1 .. T'Last)) * Ada.Numerics.Pi / 180.0);
+         else
+            if not Walking then
+               Toggle_Walk;
+            end if;
+            Walk_X := Float (X);
+            Walk_Z := Float (Z);
+            Walk_Yaw := Float'Value (T (G2 + 1 .. T'Last)) * Ada.Numerics.Pi / 180.0;
+         end if;
       end;
    end if;
    --  PARIS_TOGGLE_FLIGHT=<frame>: press F then (testing)
@@ -594,10 +601,13 @@ begin
                     and then Frame_Number <= Integer'Value (P (G1 + 1 .. G2 - 1));
                   K  : constant String := P (G2 + 1 .. P'Last);
                begin
-                  if K = "space" then
-                     Keys.Space := On;
-                  elsif K = "w" and then (On or else Frame_Number = Integer'Value (P (G1 + 1 .. G2 - 1)) + 1) then
-                     Keys.W := On;
+                  --  (down through the range, up just after it)
+                  if On or else Frame_Number = Integer'Value (P (G1 + 1 .. G2 - 1)) + 1 then
+                     if K = "space" then
+                        Keys.Space := On;
+                     elsif K = "w" then
+                        Keys.W := On;
+                     end if;
                   end if;
                end;
                First := I + 1;
@@ -765,6 +775,7 @@ begin
                      end if;
                   end;
                end loop;
+               Velib_Bed (Dt);
                Tyre_Effects.Update (Player, Wetness, Dt);
                if Player.Grinding and then not Was_Grinding then
                   Announce := Ada.Strings.Unbounded.To_Unbounded_String

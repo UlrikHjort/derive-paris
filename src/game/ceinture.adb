@@ -6,6 +6,8 @@ with Ada.Containers.Vectors;
 with Ada.Directories;
 with Ada.Numerics.Elementary_Functions;
 with Ada.Text_IO;
+with Ceinture_Stations;
+with Geo;
 
 package body Ceinture is
 
@@ -128,7 +130,8 @@ package body Ceinture is
                      Found := True;
                      Bed := A.Y + T * (B.Y - A.Y);
                      Across := Sqrt (D2);
-                     Tunnel := (if T < 0.5 then A.Flag = 1 else B.Flag = 1);
+                     --  (a piece going in: the mouth is its open end)
+                     Tunnel := A.Flag = 1 or else B.Flag = 1;
                      DX := EX / Sqrt (L2);
                      DZ := EZ / Sqrt (L2);
                      PX := X + QX;
@@ -139,5 +142,29 @@ package body Ceinture is
          end if;
       end loop;
    end Nearest;
+
+   function Bed_At (X, Z : Float; Default : Float) return Float is
+      Found, Tun : Boolean;
+      Bed, Across, DX, DZ, PX, PZ : Float;
+   begin
+      Nearest (X, Z, 6.0, Found, Bed, Across, Tun, DX, DZ, PX, PZ);
+      return (if Found then Bed else Default);
+   end Bed_At;
+
+   function Station_Near (X, Z : Float; Reach : Float := 90.0) return Natural is
+      use Ceinture_Stations;
+   begin
+      for I in Stations'Range loop
+         declare
+            SX, SZ : Long_Float;
+         begin
+            Geo.To_Local (Stations (I).Lat, Stations (I).Lon, SX, SZ);
+            if (Float (SX) - X) ** 2 + (Float (SZ) - Z) ** 2 < Reach * Reach then
+               return I;
+            end if;
+         end;
+      end loop;
+      return 0;
+   end Station_Near;
 
 end Ceinture;

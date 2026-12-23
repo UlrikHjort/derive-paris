@@ -53,6 +53,7 @@ with Gamepad;
 with Garden_Chairs;
 with Trains;
 with Ceinture;
+with Ceinture_Stations;
 with Geo;
 with Halloween;
 with Instruments;
@@ -406,6 +407,7 @@ package body Game is
    On_Bed      : Boolean := False;
    Bed_Y       : Float := 0.0;
    Bed_Hinted  : Boolean := False;
+   Bed_Station : Natural := 0;   --  the old station we are by (Ceinture_Stations)
    Space_Was   : Boolean := False;
 
    Player   : Car.State;
@@ -3328,6 +3330,10 @@ package body Game is
        Traffic => Traffic_Factor (Hour)));
 
    Tick_Failed : Natural := 0;   --  errors in frames told about
+
+   procedure Velib_Bed (Dt : Float) is separate;
+   --  On a Vélib': down the steps to the Petite Ceinture's track bed and
+   --  along it, and up again
 
    function Tick
      (Widget      : not null access Gtk.Widget.Gtk_Widget_Record'Class;

@@ -15,6 +15,7 @@ with Ada.Text_IO;
 with Interfaces;
 
 with Earcut;
+with Ceinture_Stations;
 with Geo;
 with Terrain;
 with Tile_IO;
@@ -5283,8 +5284,9 @@ package body World_Builder is
       Triangulate (Pl, Pts, Tris);
       for K in 0 .. Natural (Tris.Length) / 3 - 1 loop
          --  all of it is railway land, and where its line is low it is sunk
-         Ground_Tri (Area, Mat_Ballast, (if Which >= First_Ceinture then 0.4 else 0.0),
-                     P (3 * K), P (3 * K + 1), P (3 * K + 2));
+         if Which < First_Ceinture then
+            Ground_Tri (Area, Mat_Ballast, 0.0, P (3 * K), P (3 * K + 1), P (3 * K + 2));
+         end if;
          Sink (P (3 * K), P (3 * K + 1), P (3 * K + 2));
       end loop;
       Wall (Pl.Outer);
@@ -6538,6 +6540,15 @@ package body World_Builder is
    end record;
    package Mouth_Vectors is new Ada.Containers.Vectors (Positive, Ceinture_Mouth);
    Ceinture_Mouths : Mouth_Vectors.Vector;
+
+   --  and its old stations' platforms, a piece of one between A and B, set
+   --  Off out to Side from the track, its top Y
+   type Ceinture_Platform is record
+      A, B, Side : P2;
+      Off, Y     : Long_Float;
+   end record;
+   package Platform_Vectors is new Ada.Containers.Vectors (Positive, Ceinture_Platform);
+   Ceinture_Platforms : Platform_Vectors.Vector;
 
    procedure Ceinture (Plan : Boolean) is separate;
    --  Plan: its cuttings, before anything is laid out; then its tunnels' mouths
