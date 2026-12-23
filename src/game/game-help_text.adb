@@ -60,6 +60,7 @@ begin
           & "  A / D            step aside" & LF
           & "  left / right     turn" & LF
           & "  Shift            run" & LF
+          & "  Space            by the Petite Ceinture: down to it, up again" & LF
           & "  Esc              free the mouse (click to look again)" & LF
           & "  Q                back into the car (from anywhere)" & LF & LF
         elsif Mode = Driving then

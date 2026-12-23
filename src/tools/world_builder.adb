@@ -412,6 +412,86 @@ package body World_Builder is
       (12756833, N2 + 1, N3, False),      --  the same line further out
       (713419016, N3 + 1, N4, True));     --  Saint-Lazare
 
+   --  The Petite Ceinture's cuttings (Plan_Ceinture), the cuts after those
+   --  above: each a line along the old tracks with the level of its floor,
+   --  found in the heights before they are smoothed
+   type Floor_Point is record
+      P : P2;
+      Y : Long_Float;
+   end record;
+   package Floor_Vectors is new Ada.Containers.Vectors (Natural, Floor_Point);
+   package Floor_Line_Vectors is new Ada.Containers.Vectors
+     (Positive, Floor_Vectors.Vector, Floor_Vectors."=");
+   Ceinture_Cuts : Floor_Line_Vectors.Vector;
+   First_Ceinture : constant Positive := Cuts'Last + 1;
+
+   type Box is record
+      X0, X1, Z0, Z1 : Long_Float;
+   end record;
+
+   package Box_Vectors is new Ada.Containers.Vectors (Natural, Box);
+
+   Floor_Boxes : Box_Vectors.Vector;   --  round each of Ceinture_Cuts
+
+   --  The floor of a cutting of the Petite Ceinture, where it is nearest P
+   procedure Floor_Of (K : Positive; X, Z : Long_Float; Y, Far : out Long_Float) is
+      L : Floor_Vectors.Vector renames Ceinture_Cuts (K);
+      Best : Long_Float := Long_Float'Last;
+   begin
+      Y := 0.0;
+      for I in L.First_Index .. L.Last_Index - 1 loop
+         declare
+            A : constant P2 := L (I).P;
+            B : constant P2 := L (I + 1).P;
+            DX : constant Long_Float := B.X - A.X;
+            DZ : constant Long_Float := B.Z - A.Z;
+            T  : constant Long_Float :=
+              Long_Float'Max (0.0, Long_Float'Min (1.0,
+                ((X - A.X) * DX + (Z - A.Z) * DZ) / Long_Float'Max (1.0E-9, DX * DX + DZ * DZ)));
+            D  : constant Long_Float := (X - A.X - T * DX) ** 2 + (Z - A.Z - T * DZ) ** 2;
+         begin
+            if D < Best then
+               Best := D;
+               Y := L (I).Y + T * (L (I + 1).Y - L (I).Y);
+            end if;
+         end;
+      end loop;
+      Far := Sqrt (Best);
+   end Floor_Of;
+
+   function Ceinture_Floor (K : Positive; X, Z : Long_Float) return Long_Float is
+      Y, Far : Long_Float;
+   begin
+      Floor_Of (K, X, Z, Y, Far);
+      return Y;
+   end Ceinture_Floor;
+
+   --  Where cuttings of the two tracks overlap, the lowest floor of those
+   --  near P (K's own, at least): one floor for both
+   function Shared_Floor (K : Positive; X, Z : Long_Float) return Long_Float is
+      Low : Long_Float := Ceinture_Floor (K, X, Z);
+      Reach : constant := 8.0;
+   begin
+      for J in Ceinture_Cuts.First_Index .. Ceinture_Cuts.Last_Index loop
+         if J /= K then
+            declare
+               B : Box renames Floor_Boxes (J - Ceinture_Cuts.First_Index + Floor_Boxes.First_Index);
+               Y, Far : Long_Float;
+            begin
+               if X >= B.X0 - Reach and then X <= B.X1 + Reach
+                 and then Z >= B.Z0 - Reach and then Z <= B.Z1 + Reach
+               then
+                  Floor_Of (J, X, Z, Y, Far);
+                  if Far < Reach then
+                     Low := Long_Float'Min (Low, Y);
+                  end if;
+               end if;
+            end;
+         end if;
+      end loop;
+      return Low;
+   end Shared_Floor;
+
    function Depth_At (C : Natural; X, Z : Long_Float) return Long_Float is
       function Ease (T : Long_Float) return Long_Float is
         (T * T * (3.0 - 2.0 * T));
@@ -420,6 +500,8 @@ package body World_Builder is
    begin
       if C = 0 then
          return 0.0;
+      elsif C >= First_Ceinture then
+         return Long_Float'Max (0.0, Terrain.Height (X, Z) - Shared_Floor (C - First_Ceinture + 1, X, Z));
       end if;
       for I in Cuts (C).First .. Cuts (C).Last - 1 loop
          declare
@@ -458,7 +540,7 @@ package body World_Builder is
    function Deepest (C : Positive) return Long_Float is
       D : Long_Float := 0.0;
    begin
-      if Cuts (C).Floor then
+      if C >= First_Ceinture or else Cuts (C).Floor then
          return 15.0;   --  (as deep as the ground above it is high)
       end if;
       for I in Cuts (C).First .. Cuts (C).Last loop
@@ -904,9 +986,24 @@ package body World_Builder is
       Pts    : Ring;
       Tram   : Boolean := False;
       Bridge : Boolean := False;
+      Old    : Boolean := False;   --  the Petite Ceinture's: rusty, overgrown
    end record;
    package Track_Vectors is new Ada.Containers.Vectors (Positive, Track_Rec);
    Tracks : Track_Vectors.Vector;
+
+   --  The Petite Ceinture, the old railway round Paris (data/osm/ceinture.osm)
+   type Ceinture_Way is record
+      Ids    : Id_Vectors.Vector;
+      Tunnel : Boolean := False;
+      Bridge : Boolean := False;
+   end record;
+   package Ceinture_Way_Vectors is new Ada.Containers.Vectors (Positive, Ceinture_Way);
+   Ceinture_Ways : Ceinture_Way_Vectors.Vector;
+
+   function Is_Ceinture (Tags : Tag_Maps.Map) return Boolean is
+     ((One_Of (Tag (Tags, "railway"), "disused|abandoned") or else Tag (Tags, "disused:railway") = "rail")
+      and then (Ada.Strings.Fixed.Index (Tag (Tags, "name"), "Ceinture") > 0
+                or else Ada.Strings.Fixed.Index (Tag (Tags, "railway:name"), "Ceinture") > 0));
 
    --  The metro where it runs up in the open, on its viaducts (from
    --  data/osm/metro.osm): each track a way of its own; and the platforms
@@ -1041,6 +1138,7 @@ package body World_Builder is
    Lines        : Line_Vectors.Vector;
    River_Polys  : Poly_Vectors.Vector;
    Cut_Polys    : Poly_Vectors.Vector;
+   Cut_Boxes    : Box_Vectors.Vector;    --  round each of them
    Every_Cut    : Poly_Vectors.Vector;   --  all of them, for the trains' heights
    package Every_Of_Vectors is new Ada.Containers.Vectors (Natural, Positive);
    Every_Of     : Every_Of_Vectors.Vector;
@@ -1136,6 +1234,12 @@ package body World_Builder is
                end loop;
                if Touches_Data (P.Outer) then
                   Cut_Polys.Append (P);
+                  declare
+                     B : Box;
+                  begin
+                     Bounds (P.Outer, B.X0, B.X1, B.Z0, B.Z1);
+                     Cut_Boxes.Append (B);
+                  end;
                   for K in Cuts'Range loop
                      if Cuts (K).Relation = Id then
                         Cut_Of.Append (K);
@@ -1396,8 +1500,24 @@ package body World_Builder is
             then
                Tracks.Append
                  ((Pts => R, Tram => Tag (W.Tags, "railway") = "tram",
-                   Bridge => Has (W.Tags, "bridge") and then Tag (W.Tags, "bridge") /= "no"));
+                   Bridge => Has (W.Tags, "bridge") and then Tag (W.Tags, "bridge") /= "no", Old => False));
             end if;
+         elsif Is_Ceinture (W.Tags) then
+            --  the Petite Ceinture: its old tracks where they are in the
+            --  open, and all of it for its cuttings (Plan_Ceinture); a
+            --  path laid on it is a path too
+            declare
+               Tunnel : constant Boolean := Has (W.Tags, "tunnel") and then Tag (W.Tags, "tunnel") /= "no";
+               Bridge : constant Boolean := Has (W.Tags, "bridge") and then Tag (W.Tags, "bridge") /= "no";
+            begin
+               Ceinture_Ways.Append ((Ids => W.Refs, Tunnel => Tunnel, Bridge => Bridge));
+               if not Tunnel and then (Ids_To_Ring (W.Refs, R) or else R.Length >= 2) then
+                  Tracks.Append ((Pts => R, Tram => False, Bridge => Bridge, Old => True));
+               end if;
+               if Has (W.Tags, "highway") then
+                  Classify_Highway (W);
+               end if;
+            end;
          elsif Tag (W.Tags, "railway") = "platform" and then not Is_Closed (W.Refs) then
             if Ids_To_Ring (W.Refs, R) or else R.Length >= 2 then
                Lines.Append
@@ -1507,11 +1627,6 @@ package body World_Builder is
       return True;
    end Point_In_Poly;
 
-   type Box is record
-      X0, X1, Z0, Z1 : Long_Float;
-   end record;
-
-   package Box_Vectors is new Ada.Containers.Vectors (Natural, Box);
    River_Boxes : Box_Vectors.Vector;
 
    --  Which cutting P lies down in (0: none)
@@ -1523,6 +1638,11 @@ package body World_Builder is
    function Cut_At (P : P2; Sunk_Only : Boolean := False) return Natural is
    begin
       for I in Cut_Polys.First_Index .. Cut_Polys.Last_Index loop
+         if P.X < Cut_Boxes (I).X0 or else P.X > Cut_Boxes (I).X1
+           or else P.Z < Cut_Boxes (I).Z0 or else P.Z > Cut_Boxes (I).Z1
+         then
+            goto Next;
+         end if;
          declare
             D : constant Long_Float := Depth_At (Cut_Of (I), P.X, P.Z);
          begin
@@ -1532,6 +1652,7 @@ package body World_Builder is
                return Cut_Of (I);
             end if;
          end;
+         <<Next>>
       end loop;
       return 0;
    end Cut_At;
@@ -4966,7 +5087,9 @@ package body World_Builder is
          end;
       end Wall;
    begin
-      if (for all I in Cuts (Which).First .. Cuts (Which).Last => All_Points (I).Depth >= 0.0) then
+      if Which >= First_Ceinture
+        or else (for all I in Cuts (Which).First .. Cuts (Which).Last => All_Points (I).Depth >= 0.0)
+      then
          return;
       end if;
       Bounds (Pl.Outer, X0, X1, Z0, Z1);
@@ -5149,8 +5272,9 @@ package body World_Builder is
                Ground_Tri (Hole, Mat_Water, 0.0, A, B, C);
             end if;
             Sunk := True;
-            --  (a seed of its own: no vertex shared with the land up above)
-            Ground_Tri (Solid, Mat_Ballast, 0.25, A, B, C);
+            --  (a seed of its own: no vertex shared with the land up above;
+            --  0.4: the Petite Ceinture's, overgrown)
+            Ground_Tri (Solid, Mat_Ballast, (if Which >= First_Ceinture then 0.4 else 0.25), A, B, C);
             Sunk := False;
          end if;
       end Sink;
@@ -5159,7 +5283,8 @@ package body World_Builder is
       Triangulate (Pl, Pts, Tris);
       for K in 0 .. Natural (Tris.Length) / 3 - 1 loop
          --  all of it is railway land, and where its line is low it is sunk
-         Ground_Tri (Area, Mat_Ballast, 0.0, P (3 * K), P (3 * K + 1), P (3 * K + 2));
+         Ground_Tri (Area, Mat_Ballast, (if Which >= First_Ceinture then 0.4 else 0.0),
+                     P (3 * K), P (3 * K + 1), P (3 * K + 2));
          Sink (P (3 * K), P (3 * K + 1), P (3 * K + 2));
       end loop;
       Wall (Pl.Outer);
@@ -5271,7 +5396,9 @@ package body World_Builder is
                         BX : constant Long_Float := B.X + DX * Over;
                         BZ : constant Long_Float := B.Z + DZ * Over;
                         --  (seed: not 0, and no vertex shared with the next piece)
-                        Seed : constant Long_Float := 1.0 + Long_Float (Count mod 1000);
+                        --  (above 1000: the Petite Ceinture's, overgrown)
+                        Seed : constant Long_Float :=
+                          (if T.Old then 1001.0 else 1.0) + Long_Float (Count mod 999);
                         --  in the cutting (a little apart, where the tracks overlap)
                         Wet : constant Boolean := not T.Tram and then Wet_Piece (A, B);
                         --  (down in a cutting even if it is a bridge over some
@@ -6404,6 +6531,17 @@ package body World_Builder is
 
    procedure Emit_Metro is separate;
 
+   --  The Petite Ceinture's tunnels: where each goes in, which way, the floor
+   type Ceinture_Mouth is record
+      P, Dir : P2;
+      Y      : Long_Float;
+   end record;
+   package Mouth_Vectors is new Ada.Containers.Vectors (Positive, Ceinture_Mouth);
+   Ceinture_Mouths : Mouth_Vectors.Vector;
+
+   procedure Ceinture (Plan : Boolean) is separate;
+   --  Plan: its cuttings, before anything is laid out; then its tunnels' mouths
+
    procedure Build_Rect
      (M          : Osm_Model.Model;
       X0, X1, Z0, Z1 : Long_Float;
@@ -6414,6 +6552,7 @@ package body World_Builder is
       Lamps      : Natural := 0;
    begin
       Model_Ref := M'Unrestricted_Access;
+      Terrain.Keep_Raw;
       Terrain.Load;
       Output_Dir := Ada.Strings.Unbounded.To_Unbounded_String (Out_Dir);
       Read_Home ("data/home/home.txt");
@@ -6430,6 +6569,7 @@ package body World_Builder is
 
       Collect_Features;
       Skip_Metro_Buildings;
+      Ceinture (Plan => True);
       Streets_Over_Cuts;
       Split_Home;
       Index_Buildings;
@@ -6523,6 +6663,7 @@ package body World_Builder is
       Emit_Trains;
       Emit_Bridges;
       Emit_Metro;
+      Ceinture (Plan => False);
       for L of Lines loop
          Emit_Markings (L);
          --  Carriageway strips, so the game knows road from sidewalk

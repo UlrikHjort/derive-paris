@@ -68,6 +68,23 @@ begin
    if Ready and then Frame_Number = 30 and then Env ("PARIS_TELEPORT") /= "" then
       Teleport (Places (Integer'Value (Env ("PARIS_TELEPORT"))));
    end if;
+   --  PARIS_FOOT="lat lon heading": on foot there (testing)
+   if Ready and then Frame_Number = 30 and then Env ("PARIS_FOOT") /= "" then
+      declare
+         T  : constant String := Env ("PARIS_FOOT");
+         G1 : constant Natural := Ada.Strings.Fixed.Index (T, " ");
+         G2 : constant Natural := Ada.Strings.Fixed.Index (T (G1 + 1 .. T'Last), " ");
+         X, Z : Long_Float;
+      begin
+         if not Walking then
+            Toggle_Walk;
+         end if;
+         Geo.To_Local (Long_Float'Value (T (T'First .. G1 - 1)), Long_Float'Value (T (G1 + 1 .. G2 - 1)), X, Z);
+         Walk_X := Float (X);
+         Walk_Z := Float (Z);
+         Walk_Yaw := Float'Value (T (G2 + 1 .. T'Last)) * Ada.Numerics.Pi / 180.0;
+      end;
+   end if;
    --  PARIS_TOGGLE_FLIGHT=<frame>: press F then (testing)
    if Ready and then Env ("PARIS_TOGGLE_FLIGHT") /= ""
      and then (Frame_Number = Integer'Value (Env ("PARIS_TOGGLE_FLIGHT"))
@@ -558,6 +575,35 @@ begin
    if Frame_Number = 2 and then Env ("PARIS_KEYS") /= "" then
       Keys.Up := Ada.Strings.Fixed.Index (Env ("PARIS_KEYS"), "up") > 0;
       Keys.Left := Ada.Strings.Fixed.Index (Env ("PARIS_KEYS"), "left") > 0;
+   end if;
+   --  PARIS_HOLD="from to key[;from to key]": hold space or w from frame
+   --  to frame (testing)
+   if Env ("PARIS_HOLD") /= "" then
+      declare
+         T : constant String := Env ("PARIS_HOLD") & ";";
+         First : Positive := T'First;
+      begin
+         for I in T'Range loop
+            if T (I) = ';' then
+               declare
+                  P  : constant String := T (First .. I - 1);
+                  G1 : constant Natural := Ada.Strings.Fixed.Index (P, " ");
+                  G2 : constant Natural := Ada.Strings.Fixed.Index (P (G1 + 1 .. P'Last), " ");
+                  On : constant Boolean :=
+                    Frame_Number >= Integer'Value (P (P'First .. G1 - 1))
+                    and then Frame_Number <= Integer'Value (P (G1 + 1 .. G2 - 1));
+                  K  : constant String := P (G2 + 1 .. P'Last);
+               begin
+                  if K = "space" then
+                     Keys.Space := On;
+                  elsif K = "w" and then (On or else Frame_Number = Integer'Value (P (G1 + 1 .. G2 - 1)) + 1) then
+                     Keys.W := On;
+                  end if;
+               end;
+               First := I + 1;
+            end if;
+         end loop;
+      end;
    end if;
    --  (and "wiggle": left and right in turn, half a second each)
    if Env ("PARIS_KEYS") /= "" and then Ada.Strings.Fixed.Index (Env ("PARIS_KEYS"), "wiggle") > 0

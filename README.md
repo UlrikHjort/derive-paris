@@ -349,6 +349,18 @@ horn as it sets off and as it comes by you.  Their lines are found by
 `make tiles` in the tracks (`train_*.txt` in `tiles/`), the way a train can run
 through the switches.  On foot you are pushed out of a passing train's way.
 
+### The Petite Ceinture
+
+The old railway round Paris, closed to passengers since 1934, is on the map
+too, with its tracks rusty and overgrown, down in its cuttings between stone
+walls, and its tunnels walled up.  Walking by a cutting's parapet, press
+**Space** to go down the steps to its track bed, and walk along it; **Space**
+again takes you back up to the street, and where the line comes up level with
+the street you just walk on and off it.  It comes from OpenStreetMap
+(`data/osm/ceinture.osm`, downloaded once by `make tiles`), and its floor from
+the elevation data; if your tiles are older than this, run `make tiles` to see
+it.
+
 ### Up in the balloon
 
 Over the Parc André-Citroën the tethered balloon goes up on its cable to
@@ -637,7 +649,7 @@ OpenStreetMap data.
 
 Debug options for screenshots: `PARIS_SHOT=file.ppm`, `PARIS_SPAWN`,
 `PARIS_CAM`, `PARIS_DRONE`, `PARIS_FLY`, `PARIS_TIME`, `PARIS_RAIN`,
-`PARIS_ZOOM`, `PARIS_TILES`, `PARIS_TELEPORT`, `PARIS_WAV`, `PARIS_COMPASS_PNG`, `PARIS_HELP_PNG`, `PARIS_LIST_PNG`, `PARIS_RECORD`, `PARIS_DATE`, `PARIS_FIREWORKS`, `PARIS_STRIKE`, `PARIS_SANTA`, `PARIS_GHOST`, `PARIS_UFO`, `PARIS_PEAL`, `PARIS_FREEZE`, `PARIS_SURPRISE`, `PARIS_WALK`, `PARIS_ORBIT`, `PARIS_SHOT_PNG` (with the overlays), `PARIS_BURNOUT`, `PARIS_NOWHEEL`, `PARIS_NAV`, `PARIS_MAP_PNG`, `PARIS_PROFILE` (see `src/game/game.adb`).
+`PARIS_ZOOM`, `PARIS_TILES`, `PARIS_TELEPORT`, `PARIS_WAV`, `PARIS_COMPASS_PNG`, `PARIS_HELP_PNG`, `PARIS_LIST_PNG`, `PARIS_RECORD`, `PARIS_DATE`, `PARIS_FIREWORKS`, `PARIS_STRIKE`, `PARIS_SANTA`, `PARIS_GHOST`, `PARIS_UFO`, `PARIS_PEAL`, `PARIS_FREEZE`, `PARIS_SURPRISE`, `PARIS_WALK`, `PARIS_ORBIT`, `PARIS_SHOT_PNG` (with the overlays), `PARIS_BURNOUT`, `PARIS_NOWHEEL`, `PARIS_NAV`, `PARIS_MAP_PNG`, `PARIS_PROFILE`, `PARIS_FOOT` (on foot at "lat lon heading"), `PARIS_HOLD` ("from to space|w", keys held) (see `src/game/game.adb`).
 
 ## License
 

@@ -270,6 +270,68 @@ begin
       Enter_Room (Rooms.Room_Metro);   --  down into the metro
       return;
    end if;
+   --  the Petite Ceinture: Space by its parapet, down the steps to its
+   --  track bed; Space down there, up again to the street
+   if Ceinture.Loaded and then not In_Museum and then not In_Hall_B and then not In_Room
+     and then not On_Tower and then not On_Arc and then not On_Roof
+   then
+      declare
+         Found, Tun : Boolean;
+         Bed, Across, TX, TZ, PX, PZ : Float;
+         Ground : constant Float := Terrain.Height (Walk_X, Walk_Z);
+         Press  : constant Boolean := Keys.Space and then not Space_Was;
+         procedure Say_It (Text : String) is
+         begin
+            Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text);
+            Announce_Timer := 4.0;
+            Street_Timer := 1.0;
+         end Say_It;
+      begin
+         Space_Was := Keys.Space;
+         Ceinture.Nearest (Walk_X, Walk_Z, 11.0, Found, Bed, Across, Tun, TX, TZ, PX, PZ);
+         if On_Bed then
+            if Press and then Ground - Bed_Y > 0.8 then
+               --  up the steps, out to whichever side is free
+               for K in 1 .. 2 loop
+                  declare
+                     S  : constant Float := (if K = 1 then 1.0 else -1.0);
+                     CX : constant Float := PX - S * 10.0 * TZ;
+                     CZ : constant Float := PZ + S * 10.0 * TX;
+                  begin
+                     if not World.Obstacle_At (CX, Terrain.Height (CX, CZ) + 1.0, CZ, 0.5) then
+                        Walk_X := CX;
+                        Walk_Z := CZ;
+                        On_Bed := False;
+                        Bed_Hinted := True;
+                        Say_It ("Up the steps, back in the street");
+                        exit;
+                     end if;
+                  end;
+               end loop;
+               return;
+            end if;
+         elsif Found and then not Tun and then Across < 2.5 and then abs (Bed - Ground) < 0.5 then
+            --  where it is level with the street: just walk on along it
+            On_Bed := True;
+            Bed_Y := Bed;
+         elsif Found and then not Tun and then Ground - Bed >= 1.5 then
+            if Press then
+               Walk_X := PX;
+               Walk_Z := PZ;
+               On_Bed := True;
+               Bed_Y := Bed;
+               Walk_Yaw := Arctan (TX, -TZ) + (if Cos (Arctan (TX, -TZ) - Walk_Yaw) < 0.0 then Ada.Numerics.Pi else 0.0);
+               Say_It ("The Petite Ceinture, the old railway round Paris, closed since 1934 (Space: back up)");
+               return;
+            elsif not Bed_Hinted and then Across > 5.0 then
+               Bed_Hinted := True;
+               Say_It ("Below the parapet, the Petite Ceinture's old tracks (Space: down the steps)");
+            end if;
+         else
+            Bed_Hinted := False;
+         end if;
+      end;
+   end if;
    Read_Keys;
    if DX /= 0.0 or else DZ /= 0.0 then
       declare
@@ -319,6 +381,35 @@ begin
                Walk_Z := Was_Z;
             end if;
             Walk_Step := Walk_Step + Dt * Speed * 4.2;
+            return;
+         end if;
+         --  down on the Petite Ceinture: along its tracks, not into its
+         --  walled-up tunnels; off it where it comes up level with the street
+         if On_Bed then
+            declare
+               Found, Tun : Boolean;
+               Bed, Across, TX, TZ, PX, PZ : Float;
+            begin
+               Ceinture.Nearest (Walk_X, Walk_Z, 3.2, Found, Bed, Across, Tun, TX, TZ, PX, PZ);
+               if Found and then not Tun then
+                  Bed_Y := Bed;
+               elsif Found then
+                  Walk_X := Was_X;
+                  Walk_Z := Was_Z;
+                  if Announce_Timer <= 0.0 then
+                     Announce := Ada.Strings.Unbounded.To_Unbounded_String ("The tunnel is walled up");
+                     Announce_Timer := 2.0;
+                     Street_Timer := 1.0;
+                  end if;
+               elsif abs (Bed_Y - Terrain.Height (Walk_X, Walk_Z)) < 0.8 then
+                  On_Bed := False;
+               else
+                  Walk_X := Was_X;
+                  Walk_Z := Was_Z;
+               end if;
+            end;
+            Walk_Step := Walk_Step + Dt * Speed * 4.2;
+            Traffic.Set_Walker (True, Walk_X, Walk_Z);
             return;
          end if;
          --  walls, and the parked car, and out of a train's way

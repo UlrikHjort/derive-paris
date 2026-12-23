@@ -119,6 +119,7 @@ begin
       Tower.Load (Dir & "/eiffel.txt");
       Arc_Top.Load (Dir & "/arc.txt");
       Trains.Load (Dir);
+      Ceinture.Load (Dir);
       Scenes.Load;
       Postcards.Load;
       Trials.Load;

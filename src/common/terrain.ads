@@ -22,6 +22,14 @@ package Terrain is
 
    function Loaded return Boolean;
 
+   procedure Keep_Raw;
+   --  Before Load: keep the heights unsmoothed too (osm2tiles: the
+   --  Petite Ceinture's cuttings are narrower than the smoothing)
+
+   function Lowest_Near (X, Z : Long_Float; Cells : Natural := 1) return Long_Float;
+   --  The lowest of the unsmoothed heights round (X, Z), so many cells
+   --  each way (about 9 m); the smoothed height if they were not kept
+
    function Height (X, Z : Long_Float) return Long_Float;
    function Height (X, Z : Float) return Float;
    --  Ground height in metres at a local position (0 outside the data)

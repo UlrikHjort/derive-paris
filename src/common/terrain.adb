@@ -26,6 +26,14 @@ package body Terrain is
 
    function Loaded return Boolean is (H /= null);
 
+   Raw   : Grid_Access;
+   Want_Raw : Boolean := False;
+
+   procedure Keep_Raw is
+   begin
+      Want_Raw := True;
+   end Keep_Raw;
+
    function At_Cell (I, J : Natural) return Float is (H (J * W + I));
 
    procedure Fill_River is
@@ -156,6 +164,12 @@ package body Terrain is
          Close (F);
       end;
       Fill_River;
+      if Want_Raw then
+         Raw := new Grid'(H.all);
+         for V of Raw.all loop
+            V := V - Bank_Level;
+         end loop;
+      end if;
       Smooth;
       for V of H.all loop
          V := V - Bank_Level;
@@ -196,6 +210,31 @@ package body Terrain is
          return (A * (1.0 - TX) + B * TX) * (1.0 - TY) + (C * (1.0 - TX) + D * TX) * TY;
       end;
    end Height;
+
+   function Lowest_Near (X, Z : Long_Float; Cells : Natural := 1) return Long_Float is
+      Lat, Lon : Long_Float;
+   begin
+      if Raw = null then
+         return Height (X, Z);
+      end if;
+      Geo.To_Lat_Lon (X, Z, Lat, Lon);
+      declare
+         FX : constant Long_Float := (Lon - West) / (East - West) * Long_Float (W) - 0.5;
+         FY : constant Long_Float := (North - Lat) / (North - South) * Long_Float (Ht) - 0.5;
+         I  : constant Integer := Integer (Long_Float'Rounding (FX));
+         J  : constant Integer := Integer (Long_Float'Rounding (FY));
+         Low : Float := Float'Last;
+      begin
+         for JJ in J - Cells .. J + Cells loop
+            for II in I - Cells .. I + Cells loop
+               if II in 0 .. W - 1 and then JJ in 0 .. Ht - 1 then
+                  Low := Float'Min (Low, Raw (JJ * W + II));
+               end if;
+            end loop;
+         end loop;
+         return (if Low = Float'Last then Height (X, Z) else Long_Float (Low));
+      end;
+   end Lowest_Near;
 
    function Height (X, Z : Float) return Float is
      (Float (Height (Long_Float (X), Long_Float (Z))));

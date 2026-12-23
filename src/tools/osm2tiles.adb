@@ -62,6 +62,10 @@ procedure Osm2tiles is
       if Ada.Directories.Exists ("data/osm/rail.osm") then
          Osm_Model.Load ("data/osm/rail.osm", M);
       end if;
+      --  the Petite Ceinture, the old railway round Paris
+      if Ada.Directories.Exists ("data/osm/ceinture.osm") then
+         Osm_Model.Load ("data/osm/ceinture.osm", M);
+      end if;
       --  and the metro where it is up in the open
       if Ada.Directories.Exists ("data/osm/metro.osm") then
          Osm_Model.Load ("data/osm/metro.osm", M);

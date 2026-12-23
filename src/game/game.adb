@@ -52,6 +52,7 @@ with Funicular;
 with Gamepad;
 with Garden_Chairs;
 with Trains;
+with Ceinture;
 with Geo;
 with Halloween;
 with Instruments;
@@ -401,6 +402,11 @@ package body Game is
    Board_X, Board_Z : Float := 0.0;
    Off_Train_Wait : Float := 0.0;  --  just off: not straight back on
    Under_Hinted : Boolean := False;
+   --  Down on the Petite Ceinture's track bed, in its cutting (Ceinture)
+   On_Bed      : Boolean := False;
+   Bed_Y       : Float := 0.0;
+   Bed_Hinted  : Boolean := False;
+   Space_Was   : Boolean := False;
 
    Player   : Car.State;
    Aircraft : Plane.State;
@@ -899,6 +905,7 @@ package body Game is
                 elsif On_Arc then Arc_Top.Roof_Y
                 elsif On_Boat then Boat_Deck
                 elsif On_Train then Train_Floor
+                elsif On_Bed then Bed_Y
                 elsif On_Funicular or else In_Balloon then Cabin_Floor
                 elsif Floating or else On_Roof or else Gliding then Feet_Y
                 else Terrain.Height (Walk_X, Walk_Z))

@@ -1306,18 +1306,30 @@ void main()
         float wv = max(fwidth(vUV.y), 0.001);
         float rail = 1.0 - smoothstep(0.035, 0.035 + wu, abs(abs(vUV.x) - 0.72));
         if (vSeed < 0.5) rail = 0.0;
+        // the Petite Ceinture, closed for decades: rusty rails, old wooden
+        // sleepers, grass and weeds come through (its cuttings' floor too)
+        bool old = m == 96 && (vSeed > 1000.5 || abs(vSeed - 0.4) < 0.05);
         if (m == 96 && vSeed > 0.5) {
             float inSleeper = 1.0 - smoothstep(1.25, 1.25 + wu, abs(vUV.x));
             float along = 1.0 - smoothstep(0.11, 0.11 + wv, abs(fract(vUV.y / 0.6) - 0.5) * 0.6);
             float clear = 1.0 - smoothstep(0.06, 0.25, wv);
+            vec3 sleeper = old ? vec3(0.24, 0.19, 0.14) : vec3(0.37, 0.355, 0.33);
             c = mix(c, mix(c, vec3(0.42, 0.40, 0.37), 0.34),
                     inSleeper * (1.0 - clear));
-            c = mix(c, vec3(0.37, 0.355, 0.33) * (0.85 + 0.25 * n), inSleeper * along * clear);
+            c = mix(c, sleeper * (0.85 + 0.25 * n), inSleeper * along * clear);
         }
         if (m == 97 && rail < 0.02) discard;
-        c = mix(c, vec3(0.62, 0.63, 0.66), rail);
-        spec = mix(spec, 0.5, rail);
-        gloss = mix(gloss, 40.0, rail);
+        vec3 steel = old ? vec3(0.36, 0.21, 0.12) * (0.8 + 0.4 * n) : vec3(0.62, 0.63, 0.66);
+        c = mix(c, steel, rail);
+        spec = mix(spec, old ? 0.05 : 0.5, rail);
+        gloss = mix(gloss, old ? 8.0 : 40.0, rail);
+        if (old) {
+            float w = noise(vWorld.xz * 0.9) + 0.45 * noise(vWorld.xz * 4.3);
+            float weed = smoothstep(0.55, 0.95, w);
+            vec3 green = mix(vec3(0.20, 0.28, 0.09), vec3(0.33, 0.38, 0.14), noise(vWorld.xz * 11.0));
+            c = mix(c, green * (0.7 + 0.5 * n), weed * 0.85);
+            spec = mix(spec, 0.02, weed);
+        }
         s = Surface(toLinear(c), spec, gloss, vec3(0), 0.0);
 #ifndef GROUND   // (the ground is drawn with only its own materials: much faster)
     } else if (m == 10) {
