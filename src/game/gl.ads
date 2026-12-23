@@ -80,6 +80,15 @@ package GL is
    GL_VERTEX_SHADER      : constant := 16#8B31#;
    GL_COMPILE_STATUS     : constant := 16#8B81#;
    GL_LINK_STATUS        : constant := 16#8B82#;
+   GL_ACTIVE_UNIFORMS    : constant := 16#8B86#;
+   GL_INT                : constant := 16#1404#;
+   GL_BOOL               : constant := 16#8B56#;
+   GL_FLOAT_VEC2         : constant := 16#8B50#;
+   GL_FLOAT_VEC3         : constant := 16#8B51#;
+   GL_FLOAT_VEC4         : constant := 16#8B52#;
+   GL_FLOAT_MAT4         : constant := 16#8B5C#;
+   GL_SAMPLER_2D         : constant := 16#8B5E#;
+   GL_SAMPLER_2D_SHADOW  : constant := 16#8B62#;
    GL_INFO_LOG_LENGTH    : constant := 16#8B84#;
 
    GL_TEXTURE_2D         : constant := 16#0DE1#;
@@ -260,6 +269,24 @@ package GL is
      with Import, Convention => C, External_Name => "epoxy_glUniform4fv";
    glUniform2fv : P_Uniform_FV
      with Import, Convention => C, External_Name => "epoxy_glUniform2fv";
+   glUniform1fv : P_Uniform_FV
+     with Import, Convention => C, External_Name => "epoxy_glUniform1fv";
+   glUniform3fv : P_Uniform_FV
+     with Import, Convention => C, External_Name => "epoxy_glUniform3fv";
+
+   type P_Get_Active_Uniform is access procedure
+     (Program : GLuint; Index : GLuint; Buf_Size : GLsizei; Length : System.Address;
+      Size : System.Address; Kind : System.Address; Name : System.Address)
+     with Convention => C;
+   glGetActiveUniform : P_Get_Active_Uniform
+     with Import, Convention => C, External_Name => "epoxy_glGetActiveUniform";
+   type P_Get_Uniform is access procedure
+     (Program : GLuint; Loc : GLint; Params : System.Address)
+     with Convention => C;
+   glGetUniformfv : P_Get_Uniform
+     with Import, Convention => C, External_Name => "epoxy_glGetUniformfv";
+   glGetUniformiv : P_Get_Uniform
+     with Import, Convention => C, External_Name => "epoxy_glGetUniformiv";
 
    glClear : P_Bitfield
      with Import, Convention => C, External_Name => "epoxy_glClear";

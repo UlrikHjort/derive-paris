@@ -3,6 +3,7 @@
 --  SPDX-License-Identifier: MIT
 --
 with Ada.Directories;
+with Ada.Strings.Fixed;
 with Ada.Streams.Stream_IO;
 with Interfaces.C.Strings;
 with System;
@@ -49,8 +50,36 @@ package body Shaders is
       end;
    end Info_Log;
 
-   function Compile (Kind : GLenum; File : String) return GLuint is
-      Source : aliased Strings.chars_ptr := Strings.New_String (Read_File (File));
+   function With_Defines (Text, Defines : String) return String is
+   begin
+      if Defines = "" then
+         return Text;
+      end if;
+      declare
+         V    : constant Natural := Ada.Strings.Fixed.Index (Text, "#version");
+         Line : Positive := 2;
+      begin
+         if V = 0 then
+            return Text;
+         end if;
+         for I in Text'First .. V loop
+            if Text (I) = ASCII.LF then
+               Line := Line + 1;
+            end if;
+         end loop;
+         for I in V .. Text'Last loop
+            if Text (I) = ASCII.LF then   --  after the #version line
+               return Text (Text'First .. I) & Defines & ASCII.LF
+                 & "#line" & Positive'Image (Line) & ASCII.LF & Text (I + 1 .. Text'Last);
+            end if;
+         end loop;
+         return Text;
+      end;
+   end With_Defines;
+
+   function Compile (Kind : GLenum; File : String; Defines : String := "") return GLuint is
+      Source : aliased Strings.chars_ptr :=
+        Strings.New_String (With_Defines (Read_File (File), Defines));
       Shader : constant GLuint := glCreateShader (Kind);
       Status : aliased GLint := 0;
    begin
@@ -64,9 +93,10 @@ package body Shaders is
       return Shader;
    end Compile;
 
-   function Load_Program (Vertex_File, Fragment_File : String) return GLuint is
+   function Load_Program (Vertex_File, Fragment_File : String;
+                          Defines : String := "") return GLuint is
       VS      : constant GLuint := Compile (GL_VERTEX_SHADER, Vertex_File);
-      FS      : constant GLuint := Compile (GL_FRAGMENT_SHADER, Fragment_File);
+      FS      : constant GLuint := Compile (GL_FRAGMENT_SHADER, Fragment_File, Defines);
       Program : constant GLuint := glCreateProgram.all;
       Status  : aliased GLint := 0;
    begin

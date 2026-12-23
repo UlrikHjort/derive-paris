@@ -1296,6 +1296,30 @@ void main()
         if (uEra > 0.5) col = kodachrome(col);
         fragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
         return;
+    } else if (m == 96 || m == 97) {
+        float n = 0.6 * noise(vWorld.xz * 19.0) + 0.4 * noise(vWorld.xz * 5.0);
+        vec3 stones = vec3(0.25, 0.235, 0.215) * (0.65 + 0.7 * n);
+        vec3 c = stones;
+        float gloss = 8.0, spec = 0.03;
+        // the rails, a sleeper every 60 cm; far off they blur into the stones
+        float wu = max(fwidth(vUV.x), 0.001);
+        float wv = max(fwidth(vUV.y), 0.001);
+        float rail = 1.0 - smoothstep(0.035, 0.035 + wu, abs(abs(vUV.x) - 0.72));
+        if (vSeed < 0.5) rail = 0.0;
+        if (m == 96 && vSeed > 0.5) {
+            float inSleeper = 1.0 - smoothstep(1.25, 1.25 + wu, abs(vUV.x));
+            float along = 1.0 - smoothstep(0.11, 0.11 + wv, abs(fract(vUV.y / 0.6) - 0.5) * 0.6);
+            float clear = 1.0 - smoothstep(0.06, 0.25, wv);
+            c = mix(c, mix(c, vec3(0.42, 0.40, 0.37), 0.34),
+                    inSleeper * (1.0 - clear));
+            c = mix(c, vec3(0.37, 0.355, 0.33) * (0.85 + 0.25 * n), inSleeper * along * clear);
+        }
+        if (m == 97 && rail < 0.02) discard;
+        c = mix(c, vec3(0.62, 0.63, 0.66), rail);
+        spec = mix(spec, 0.5, rail);
+        gloss = mix(gloss, 40.0, rail);
+        s = Surface(toLinear(c), spec, gloss, vec3(0), 0.0);
+#ifndef GROUND   // (the ground is drawn with only its own materials: much faster)
     } else if (m == 10) {
         s = wall(vUV, vSeed, N, V);
     } else if (m == 11) {
@@ -1349,304 +1373,41 @@ void main()
                 s.emissive = toLinear(vec3(1.0, 0.85, 0.55)) * 3.0 * tw * uNight;
             }
         }
-    } else if (m == 37) {          // Christmas tree: fir, baubles by day, lights at night
-        vec3 fir = vec3(0.07, 0.20, 0.10) * (0.7 + 0.5 * noise(vWorld.xz * 3.0 + vWorld.y * 2.0));
-        s = Surface(toLinear(fir), 0.05, 10.0, vec3(0), 0.4);
-        vec3 q = floor(vWorld / 0.6);
-        float h = hash(vec2(dot(q, vec3(1.0, 31.0, 97.0)) * 0.013, 9.1));
-        vec3 f = fract(vWorld / 0.6) - 0.5;
-        float dotMask = step(length(f), 0.24);
-        if (h > 0.6 && dotMask > 0.0) {
-            float k = fract(h * 13.0);
-            vec3 c = k < 0.4 ? vec3(1.0, 0.82, 0.45) : k < 0.6 ? vec3(1.0, 0.15, 0.1)
-                   : k < 0.8 ? vec3(0.95, 0.75, 0.2) : vec3(0.3, 0.5, 1.0);
-            float tw = 0.55 + 0.45 * sin(uTime * 2.3 + h * 80.0);
-            s.albedo = toLinear(c) * 0.6;          // baubles
-            s.spec = 0.8;
-            s.gloss = 60.0;
-            s.emissive = toLinear(c) * 3.5 * tw * uNight;
-        }
-    } else if (m == 39) {          // white fur: Father Christmas's beard and trim
-        float n = noise(vWorld.xy * 40.0 + vWorld.zy * 37.0);
-        s = Surface(toLinear(vec3(0.93, 0.92, 0.9) * (0.85 + 0.15 * n)), 0.0, 6.0, vec3(0), 0.5);
-    } else if (m == 40) {          // pumpkin skin with ribs
-        float rib = 0.85 + 0.15 * abs(sin(atan(vWorld.x - floor(vWorld.x * 2.0) * 0.5,
-                                                vWorld.z - floor(vWorld.z * 2.0) * 0.5) * 4.0));
-        vec3 c = vec3(0.92, 0.42, 0.06) * rib * (0.85 + 0.2 * noise(vWorld.xz * 9.0 + vWorld.y * 5.0));
-        s = Surface(toLinear(c), 0.25, 24.0, vec3(0), 0.2);
-    } else if (m == 41) {          // the carved face: a candle inside at night
-        float flicker = 0.75 + 0.15 * sin(uTime * 13.0 + vWorld.x * 7.0)
-                      + 0.1 * sin(uTime * 23.0 + vWorld.z * 5.0);
-        s = Surface(toLinear(vec3(0.12, 0.05, 0.01)), 0.0, 8.0,
-                    toLinear(vec3(1.0, 0.6, 0.15)) * 4.0 * flicker * uNight, 0.0);
-    } else if (m == 42) {          // a ghost's sheet: pale, glowing, see-through
-        s = Surface(toLinear(vec3(0.88, 0.92, 0.98)), 0.1, 12.0,
-                    toLinear(vec3(0.6, 0.7, 0.85)) * 1.1 * uNight, 0.5);
-        gAlpha = 0.65;
-    } else if (m == 43) {          // the Little Prince's asteroid
-        vec3 c = vec3(0.85, 0.72, 0.5) * (0.75 + 0.35 * noise(vWorld.xz * 0.2 + vWorld.y * 0.15));
-        s = Surface(toLinear(c), 0.0, 8.0, toLinear(vec3(1.0, 0.85, 0.6)) * 0.6 * uNight, 0.4);
-    } else if (m == 44) {          // a painting in the Louvre
-        int id = int(vSeed + 0.5);
-        vec2 uv = clamp(vUV, 0.0, 1.0);
-        vec3 c = id == 0 ? monaLisa(uv) : id == 1 ? liberty(uv) : id == 2 ? medusa(uv)
-               : id == 3 ? coronation(uv) : stillLife(uv);
-        s = Surface(toLinear(c), 0.15, 30.0, vec3(0), 0.0);
-    } else if (m == 45) {          // marble
-        float n = noise(vWorld.xy * 6.0 + vWorld.zy * 5.0);
-        s = Surface(toLinear(vec3(0.9, 0.88, 0.83) * (0.92 + 0.08 * n)), 0.25, 40.0, vec3(0), 0.35);
-    } else if (m == 46) {          // red damask
-        vec2 q = vec2(vWorld.x + vWorld.z, vWorld.y) * 2.5;
-        float pat = 0.5 + 0.5 * sin(q.x * 3.0) * sin(q.y * 3.0);
-        s = Surface(toLinear(vec3(0.42, 0.08, 0.09) * (0.85 + 0.2 * pat)), 0.05, 10.0, vec3(0), 0.2);
-    } else if (m == 47) {          // skylight
-        s = Surface(vec3(0.0), 0.0, 1.0, toLinear(vec3(1.0, 0.97, 0.9)) * (0.5 + 1.6 * (1.0 - uNight)), 0.0);
-    } else if (m == 48) {          // gilded frame
+    } else if (m == 48) {
         float n = noise(vWorld.xy * 30.0 + vWorld.zy * 30.0);
         s = Surface(toLinear(vec3(0.75, 0.56, 0.22) * (0.8 + 0.3 * n)), 0.9, 50.0, vec3(0), 0.0);
-    } else if (m == 49) {          // the green SORTIE sign
-        s = Surface(toLinear(vec3(0.1, 0.7, 0.3)), 0.0, 8.0, toLinear(vec3(0.15, 1.0, 0.45)) * 2.0, 0.0);
-    } else if (m == 96 || m == 97) {   // a railway: uv = (across, along) in metres
-        float n = 0.6 * noise(vWorld.xz * 19.0) + 0.4 * noise(vWorld.xz * 5.0);
-        vec3 stones = vec3(0.25, 0.235, 0.215) * (0.65 + 0.7 * n);
-        vec3 c = stones;
-        float gloss = 8.0, spec = 0.03;
-        // the rails, a sleeper every 60 cm; far off they blur into the stones
-        float wu = max(fwidth(vUV.x), 0.001);
-        float wv = max(fwidth(vUV.y), 0.001);
-        float rail = 1.0 - smoothstep(0.035, 0.035 + wu, abs(abs(vUV.x) - 0.72));
-        if (vSeed < 0.5) rail = 0.0;
-        if (m == 96 && vSeed > 0.5) {
-            float inSleeper = 1.0 - smoothstep(1.25, 1.25 + wu, abs(vUV.x));
-            float along = 1.0 - smoothstep(0.11, 0.11 + wv, abs(fract(vUV.y / 0.6) - 0.5) * 0.6);
-            float clear = 1.0 - smoothstep(0.06, 0.25, wv);
-            c = mix(c, mix(c, vec3(0.42, 0.40, 0.37), 0.34),
-                    inSleeper * (1.0 - clear));
-            c = mix(c, vec3(0.37, 0.355, 0.33) * (0.85 + 0.25 * n), inSleeper * along * clear);
-        }
-        if (m == 97 && rail < 0.02) discard;
-        c = mix(c, vec3(0.62, 0.63, 0.66), rail);
-        spec = mix(spec, 0.5, rail);
-        gloss = mix(gloss, 40.0, rail);
-        s = Surface(toLinear(c), spec, gloss, vec3(0), 0.0);
-    } else if (m == 51) {          // a canvas from its seed
-        s = Surface(toLinear(seeded(clamp(vUV, 0.0, 1.0), vSeed)), 0.1, 24.0, vec3(0), 0.0);
-    } else if (m == 92) {          // a drawing on paper, framed
-        s = Surface(toLinear(drawing(clamp(vUV, 0.0, 1.0), vSeed)), 0.05, 12.0, vec3(0), 0.0);
-    } else if (m == 94) {          // water lilies, after Monet (uv in metres, the seed: which panel)
-        s = Surface(toLinear(nympheas(vUV, vSeed)), 0.05, 10.0, vec3(0), 0.0);
-    } else if (m == 95) {          // a painting in a painter's manner (seed: painter * 8 + variant)
-        s = Surface(toLinear(manner(clamp(vUV, 0.0, 1.0), floor(vSeed / 8.0), mod(vSeed, 8.0))), 0.08, 18.0, vec3(0), 0.0);
-    } else if (m == 52) {          // polished concrete
-        float n = noise(vWorld.xz * 1.7) * 0.6 + noise(vWorld.xz * 9.0) * 0.4;
-        s = Surface(toLinear(vec3(0.58, 0.58, 0.56) * (0.9 + 0.12 * n)), 0.5, 60.0, vec3(0), 0.0);
-    } else if (m == 53) {          // a white gallery wall
-        s = Surface(toLinear(vec3(0.94, 0.94, 0.93)), 0.0, 8.0, vec3(0), 0.0);
-    } else if (m == 54) {          // painted steel indoors, in uCarColor (sculptures, pipes)
-        s = Surface(toLinear(uCarColor), 0.6, 70.0, vec3(0), 0.0);
-    } else if (m == 55) {          // a poster, from its seed
-        vec4 p = poster(clamp(vUV, 0.0, 1.0), vSeed);
-        gAlpha = p.a;
-        s = Surface(toLinear(p.rgb), 0.05, 12.0, vec3(0), 0.0);
-    } else if (m == 56) {          // Paris green cast iron
-        s = Surface(toLinear(vec3(0.10, 0.21, 0.15)), 0.35, 30.0, vec3(0), 0.0);
-    } else if (m == 57) {          // a tag sprayed on a wall
-        vec4 g = graffiti(clamp(vUV, 0.0, 1.0), vSeed);
-        gAlpha = g.a;
-        s = Surface(toLinear(g.rgb), 0.2, 20.0, vec3(0), 0.0);
-    } else if (m == 58) {          // newspaper
-        s = Surface(toLinear(newspaper(fract(vUV))), 0.0, 8.0, vec3(0), 0.3);
-    } else if (m == 59) {          // a decal; how faint in uExtraColor.x
-        float spray = 0.75 + 0.25 * noise(vWorld.xz * 23.0) * noise(vWorld.xz * 7.0 + 3.0);
-        gAlpha = min(1.0, uExtraColor.x * spray);
-        s = Surface(toLinear(vec3(0.10, 0.32, 1.0)), 0.0, 8.0,
-                    toLinear(vec3(0.03, 0.09, 0.3)) * (1.0 + 2.0 * uNight), 0.0);   // (seen at night too)
-    } else if (m == 60) {          // the planks of a wooden chalet
-        float board = fract(vWorld.y * 5.0);
-        float n = noise(vec2(vWorld.x + vWorld.z, vWorld.y * 5.0) * vec2(3.0, 1.0));
-        vec3 wood = vec3(0.50, 0.32, 0.17) * (0.8 + 0.3 * n) * (0.75 + 0.25 * smoothstep(0.0, 0.08, board));
-        s = Surface(toLinear(wood), 0.05, 10.0, vec3(0), 0.1);
-    } else if (m == 61) {          // the warm light inside a stall
-        s = Surface(toLinear(vec3(0.95, 0.75, 0.45)), 0.0, 8.0,
-                    toLinear(vec3(1.0, 0.72, 0.38)) * (0.35 + 1.6 * uNight), 0.0);
-    } else if (m == 62) {          // ice
-        float scratch = noise(vWorld.xz * vec2(30.0, 3.0)) * noise(vWorld.zx * vec2(25.0, 4.0));
-        s = Surface(toLinear(vec3(0.82, 0.9, 0.97) * (0.9 + 0.15 * scratch)), 0.9, 140.0, vec3(0), 0.0);
-    } else if (m == 63 || m == 93) {
-        // moving light, by pattern (seed) and time; 93: a video on a
-        // screen, opaque, lit, with fine lines
-        vec4 l = lightShow(clamp(vUV, 0.0, 1.0), vSeed, uTime);
-        if (m == 93) {
-            vec3 v = l.rgb * (0.85 + 0.15 * step(0.5, fract(vUV.y * 240.0)));
-            s = Surface(vec3(0.02), 0.3, 40.0, toLinear(v) * 1.8 + vec3(0.004), 0.0);
-        } else {
-            gAlpha = l.a;
-            s = Surface(vec3(0.0), 0.0, 8.0, toLinear(l.rgb) * (0.8 + 4.5 * uNight), 0.0);
-        }
-    } else if (m == 65) {          // a striped awning
-        vec3 c1 = posterColour(floor(vSeed));
-        float st = step(0.5, fract(vUV.x * 6.0));
-        s = Surface(toLinear(mix(c1, vec3(0.95, 0.94, 0.9), st)), 0.05, 10.0, vec3(0), 0.3);
-    } else if (m == 66) {          // books standing in a row
-        float col = floor(vUV.x * 40.0);
-        float hgt = 0.65 + 0.35 * hash(vec2(col, vSeed));
-        vec3 c = posterColour(floor(hash(vec2(col, vSeed + 1.0)) * 8.0)) * (0.55 + 0.35 * hash(vec2(col, 3.0)));
-        float gap = step(0.08, fract(vUV.x * 40.0));
-        s = Surface(toLinear(mix(vec3(0.12, 0.1, 0.08), c, gap * step(vUV.y, hgt))), 0.05, 10.0, vec3(0), 0.0);
-    } else if (m == 67) {          // a round cast-iron cover in the road
-        vec2 q = vUV * 2.0 - 1.0;
-        float r = length(q);
-        gAlpha = 1.0 - smoothstep(0.96, 1.0, r);
-        float ring = smoothstep(0.86, 0.9, r) * (1.0 - smoothstep(0.94, 0.97, r));
-        float grid = step(0.7, fract(q.x * 6.0)) + step(0.7, fract(q.y * 6.0));
-        float letters = step(0.72, r) * step(r, 0.84) * step(0.5, fract(atan(q.y, q.x) * 6.0));
-        vec3 c = vec3(0.13, 0.13, 0.14) * (0.8 + 0.3 * clamp(grid * step(r, 0.68), 0.0, 1.0) + 0.4 * ring + 0.25 * letters);
-        s = Surface(toLinear(c * (0.85 + 0.2 * noise(vWorld.xz * 9.0))), 0.35, 30.0, vec3(0), 0.0);
-    } else if (m == 68) {          // a grate: bars over the dark
-        float bar = step(0.55, fract(vUV.x * 9.0));
-        vec3 c = mix(vec3(0.015), vec3(0.16, 0.16, 0.17), bar);
-        s = Surface(toLinear(c), 0.3, 30.0, vec3(0), 0.0);
-    } else if (m == 69) {          // water running along the gutter
-        vec2 fd = vec2(cos(vSeed), sin(vSeed));
-        float along = dot(vWorld.xz, fd), across = dot(vWorld.xz, vec2(-fd.y, fd.x));
-        float flow = noise(vec2(along * 3.0 - uTime * 1.6, across * 12.0))
-                   * noise(vec2(along * 7.0 - uTime * 2.3, across * 25.0 + 2.0));
-        float edge = smoothstep(0.0, 0.25, vUV.y) * smoothstep(1.0, 0.6, vUV.y);
-        gAlpha = 0.45 * edge + 0.35 * flow * edge;
-        s = Surface(toLinear(vec3(0.32, 0.37, 0.42) + 0.25 * flow), 1.0, 160.0, vec3(0), 0.0);
-    } else if (m == 70) {          // the dark mouth of an opening
-        s = Surface(vec3(0.004), 0.0, 8.0, vec3(0), 0.0);
-    } else if (m == 71) {          // shiny red rubber
-        s = Surface(toLinear(vec3(0.85, 0.04, 0.05)), 0.9, 90.0, toLinear(vec3(0.05, 0.0, 0.0)), 0.2);
-    } else if (m == 72) {          // two small lights in the dark, now and then
-        float on = step(0.08, fract(uTime * 0.21 + vSeed)) * step(0.5, fract(uTime * 0.05 + vSeed * 0.37));
-        s = Surface(vec3(0.0), 0.0, 8.0, toLinear(vec3(1.0, 0.92, 0.55)) * 1.6 * on, 0.0);
-    } else if (m == 73) {          // a painted wall, from its seed, a little weathered
-        vec3 c = seeded(clamp(vUV, 0.0, 1.0), vSeed);
-        c *= 0.88 + 0.14 * noise(vWorld.xy * 3.0 + vWorld.zy * 2.0);
-        s = Surface(toLinear(c), 0.05, 10.0, vec3(0), 0.0);
-    } else if (m == 74) {          // a station sign: cream letters on dark green, a frame
-        vec2 uv = clamp(vUV, 0.0, 1.0);
-        float frame = step(uv.x, 0.03) + step(0.97, uv.x) + step(uv.y, 0.1) + step(0.9, uv.y);
-        float x = uv.x * 13.0;
-        float letter = step(0.28, uv.y) * step(uv.y, 0.72) * step(0.08, uv.x) * step(uv.x, 0.92)
-                     * step(0.18, fract(x)) * step(fract(x), 0.82)
-                     * (0.6 + 0.4 * step(0.5, fract(x * 2.0 + uv.y * 3.0)));
-        vec3 c = mix(vec3(0.08, 0.2, 0.14), vec3(0.95, 0.88, 0.68), clamp(letter + frame * 0.6, 0.0, 1.0));
-        s = Surface(toLinear(c), 0.15, 20.0, toLinear(c) * 0.25 * uNight, 0.0);
-    } else if (m == 75) {          // the M of the metro on a yellow disc
-        vec2 q = clamp(vUV, 0.0, 1.0) * 2.0 - 1.0;
-        float disc = step(length(q), 0.95);
-        gAlpha = disc;
-        float m1 = step(abs(q.x), 0.55) * step(abs(q.y), 0.55);
-        float stems = step(0.38, abs(q.x)) + step(abs(abs(q.x) - (0.55 - (q.y + 0.55) * 0.25)), 0.12) * step(0.0, q.y);
-        float mm = m1 * clamp(stems, 0.0, 1.0);
-        vec3 c = mix(vec3(0.98, 0.78, 0.1), vec3(0.08, 0.08, 0.08), mm);
-        s = Surface(toLinear(c), 0.3, 30.0, toLinear(c) * 0.4 * uNight, 0.0);
-    } else if (m == 76) {          // amber lamp glass, lit at night
-        s = Surface(toLinear(vec3(0.95, 0.45, 0.12)), 0.6, 60.0,
-                    toLinear(vec3(1.0, 0.55, 0.15)) * (0.15 + 2.5 * uNight), 0.0);
-    } else if (m == 77) {          // a wall of stacked bones: rows of ends, now and then a skull
-        vec2 g = vec2((vWorld.x + vWorld.z) * 6.0, vWorld.y * 9.0);
-        vec2 id = floor(g), f = fract(g) - 0.5;
-        float knob = smoothstep(0.42, 0.2, length(f * vec2(1.0, 1.4)));
-        vec2 sg = vec2((vWorld.x + vWorld.z) * 1.4, vWorld.y * 2.2);
-        vec2 sid = floor(sg), sf = fract(sg) - 0.5;
-        float row = step(0.5, fract(sid.y * 0.5));
-        float skull = row * step(0.55, hash(sid)) * smoothstep(0.38, 0.3, length(sf * vec2(1.0, 1.2)));
-        float eyes = skull * smoothstep(0.1, 0.06, min(length(sf - vec2(-0.12, 0.05)), length(sf - vec2(0.12, 0.05))));
-        vec3 c = vec3(0.62, 0.55, 0.42) * (0.55 + 0.45 * knob) * (0.85 + 0.2 * hash(id));
-        c = mix(c, vec3(0.72, 0.66, 0.52), skull);
-        c = mix(c, vec3(0.05, 0.04, 0.03), eyes);
-        s = Surface(toLinear(c), 0.05, 10.0, vec3(0), 0.0);
-    } else if (m == 78) {          // polished brass
-        s = Surface(toLinear(vec3(0.85, 0.65, 0.25)), 0.9, 80.0, vec3(0), 0.0);
-    } else if (m == 79) {          // a candle flame / a torch
-        float flicker = 0.75 + 0.15 * sin(uTime * 13.0 + vWorld.x * 7.0) + 0.1 * sin(uTime * 23.0 + vWorld.z * 5.0);
-        s = Surface(vec3(1.0, 0.8, 0.4), 0.0, 8.0, vec3(1.6, 1.0, 0.45) * flicker, 0.0);
-    } else if (m == 81) {          // cardboard cartons, with a band of tape
-        float tape = smoothstep(0.03, 0.0, abs(fract(vWorld.x * 2.1 + vWorld.z * 2.1) - 0.5) - 0.06);
-        s = Surface(toLinear(mix(vec3(0.66, 0.5, 0.32), vec3(0.78, 0.66, 0.46), tape)), 0.05, 6.0, vec3(0), 0.0);
-    } else if (m == 82) {          // a firm's blue band on a van
-        s = Surface(toLinear(vec3(0.08, 0.2, 0.55)), 0.5, 40.0, vec3(0), 0.0);
-    } else if (m == 83) {          // copper gone green (verdigris), darker in the folds
+    } else if (m == 83) {
         float n = fbm(vWorld.xz * 3.0 + vWorld.y * 2.0);
         vec3 c = mix(vec3(0.30, 0.55, 0.47), vec3(0.42, 0.66, 0.56), n);
         c = mix(c * 0.7, c, smoothstep(-0.3, 0.6, N.y + 0.3));
         s = Surface(toLinear(c), 0.25, 24.0, vec3(0), 0.0);
-    } else if (m == 84) {          // dug earth, lumpy
-        float n = fbm(vWorld.xz * 2.5 + vWorld.y);
-        s = Surface(toLinear(mix(vec3(0.30, 0.22, 0.14), vec3(0.46, 0.35, 0.24), n)), 0.02, 4.0, vec3(0), 0.0);
-    } else if (m == 85) {          // a traffic cone: orange, a white band
-        float band = step(0.5, fract(vWorld.y * 3.3)) * step(fract(vWorld.y * 3.3), 0.75);
-        s = Surface(toLinear(mix(vec3(0.95, 0.38, 0.05), vec3(0.95), band)), 0.3, 20.0,
-                    vec3(0.25, 0.08, 0.0) * uNight, 0.0);
-    } else if (m == 86) {          // signal red paint (barriers, signs)
-        s = Surface(toLinear(vec3(0.75, 0.06, 0.05)), 0.3, 24.0, vec3(0), 0.0);
-    } else if (m == 88) {          // the metro's white bevelled tiles, in rows
-        vec2 q = vec2(vWorld.x + (abs(N.x) > 0.5 ? vWorld.z : 0.0), vWorld.y + (abs(N.y) > 0.5 ? vWorld.z : 0.0));
-        vec2 g = vec2(q.x / 0.3, q.y / 0.15);
-        g.x += 0.5 * mod(floor(g.y), 2.0);
-        vec2 fw = fwidth(g);
-        vec2 f = fract(g);
-        float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
-        float detail = 1.0 - smoothstep(0.15, 0.45, max(fw.x, fw.y));   // fade out far off, no flicker
-        float grout = (1.0 - smoothstep(0.0, 0.05 + fw.x, e)) * detail;
-        float bevel = mix(1.0, smoothstep(0.0, 0.25, e), detail);
-        vec3 c = mix(vec3(0.93, 0.92, 0.88) * (0.85 + 0.15 * bevel), vec3(0.62, 0.6, 0.55), grout);
-        s = Surface(toLinear(c), 0.6, 70.0, vec3(0), 0.0);
-    } else if (m == 90) {          // a statue's weathered stone, darker and greener low down
-        float n = fbm(vWorld.xz * 2.0 + vWorld.y * 1.5);
-        vec3 c = mix(vec3(0.52, 0.5, 0.45), vec3(0.66, 0.63, 0.56), n);
-        c = mix(c * vec3(0.7, 0.75, 0.68), c, smoothstep(uMistY + 1.0, uMistY + 4.0, vWorld.y));
-        s = Surface(toLinear(c), 0.05, 10.0, vec3(0), 0.0);
-    } else if (m == 89) {          // a baguette's crust: golden, the cuts paler
-        float cut = smoothstep(0.35, 0.5, abs(fract(vWorld.y * 9.0 + vWorld.x * 3.0) - 0.5));
-        s = Surface(toLinear(mix(vec3(0.78, 0.52, 0.22), vec3(0.93, 0.8, 0.55), cut)), 0.15, 12.0, vec3(0), 0.0);
-    } else if (m == 87) {          // a Vélib' bike's mint-green frame
-        s = Surface(toLinear(vec3(0.45, 0.78, 0.62)), 0.45, 36.0, vec3(0), 0.0);
-    } else if (m == 80) {          // a delivery van's white paint
-        s = Surface(toLinear(vec3(0.9, 0.9, 0.88)), 0.5, 40.0, vec3(0), 0.0);
-    } else if (m == 50) {          // a lamp in uExtraColor: the taxi sign, a police light bar
-        s = Surface(toLinear(uExtraColor), 0.3, 16.0, toLinear(uExtraColor) * (1.2 + 3.0 * uNight), 0.0);
-    } else if (m == 38) {          // the star on top
-        s = Surface(toLinear(vec3(1.0, 0.85, 0.35)), 0.8, 40.0,
-                    toLinear(vec3(1.0, 0.85, 0.4)) * (0.6 + 4.0 * uNight), 0.0);
-    } else if (m == 15) {
-        s = Surface(toLinear(uCarColor), 0.8, 90.0, vec3(0), 0.0);
     } else if (m == 16) {
         s = Surface(toLinear(pow(glass(N, V, 0.0), vec3(1.0 / 2.2))), 1.0, 120.0, vec3(0), 0.0);
-    } else if (m == 17) {
-        s = Surface(toLinear(vec3(0.04)), 0.0, 8.0, vec3(0), 0.0);
-    } else if (m == 18) {
-        s = Surface(vec3(0.9), 0.0, 8.0, vec3(1.2, 1.15, 1.0) * (1.0 + 3.0 * uNight), 0.0);
-    } else if (m == 19) {
-        s = Surface(toLinear(vec3(0.5, 0.02, 0.02)), 0.3, 32.0, vec3(0.6, 0.0, 0.0) * (1.0 + 2.0 * uNight), 0.0);
     } else if (m == 22) {
         s = quay(vUV, vSeed);
-    } else if (m == 23) {          // chimney stack: plaster or brick, sooty top
+    } else if (m == 23) {
         bool brick = vSeed > 0.8;
         vec3 c = brick ? vec3(0.56, 0.31, 0.23) : mix(vec3(0.74, 0.66, 0.56), vec3(0.82, 0.78, 0.70), vSeed);
         c *= 0.85 + 0.2 * noise(vWorld.xz * 3.0 + vWorld.y);
         if (brick) c *= 1.0 - 0.25 * fpulse(0.0, 0.12, vWorld.y * 13.0, fwidth(vWorld.y) * 13.0);
         s = Surface(toLinear(c), 0.0, 8.0, vec3(0), 0.0);
-    } else if (m == 24) {          // terracotta chimney pots in a row
+    } else if (m == 24) {
         float pot = fpulse(0.1, 0.75, vUV.x / 0.42, fwidth(vUV.x) / 0.42);
         vec3 c = mix(vec3(0.12, 0.10, 0.09), vec3(0.66, 0.36, 0.22) * (0.85 + 0.3 * hash(vec2(floor(vUV.x / 0.42), vSeed))), pot);
         if (N.y > 0.5) c = vec3(0.10, 0.08, 0.07);
         s = Surface(toLinear(c), 0.0, 8.0, vec3(0), 0.0);
-    } else if (m == 25) {          // lead / slate dome with ribs
+    } else if (m == 25) {
         float rib = fpulse(0.0, 0.08, vUV.x, fwidth(vUV.x));
         vec3 c = roofColour(vec3(0.42, 0.46, 0.50)) * (0.85 + 0.2 * noise(vWorld.xy * 0.5)) * (1.0 - 0.25 * rib);
         s = Surface(toLinear(c), 0.35, 40.0, vec3(0), 0.0);
-    } else if (m == 26) {          // painted cast-iron lamp post
+    } else if (m == 26) {
         s = Surface(toLinear(vec3(0.06, 0.08, 0.07)), 0.4, 40.0, vec3(0), 0.0);
-    } else if (m == 28) {          // traffic light lamp
+    } else if (m == 28) {
         float on = signalOn(vSeed, vUV.x, vUV.y);
         vec3 col = vSeed < 0.5 ? vec3(1.0, 0.08, 0.04)
                  : vSeed < 1.5 ? vec3(1.0, 0.55, 0.05) : vec3(0.1, 1.0, 0.45);
         s = Surface(toLinear(col * 0.12), 0.5, 60.0, col * on * (1.5 + 2.5 * uNight), 0.0);
-    } else if (m == 29) {          // dressed stone of monuments: courses and joints
+    } else if (m == 29) {
         vec2 fw = fwidth(vUV);
         float row = floor(vUV.y / 0.6);
         float u = vUV.x / 1.4 + 0.5 * mod(row, 2.0);
@@ -1658,7 +1419,7 @@ void main()
         s = Surface(toLinear(c), 0.05, 16.0, vec3(0), 0.0);
         if (uNight > 0.01)   // floodlit monuments
             s.emissive = toLinear(vec3(1.0, 0.86, 0.62)) * 0.35 * uNight;
-    } else if (m == 33) {          // wrought-iron lattice, golden lights at night
+    } else if (m == 33) {
         vec2 p = vUV / 3.0;
         vec2 fw = max(fwidth(p), vec2(1e-4));
         float d1 = fpulse(0.0, 0.14, p.x + p.y, fw.x + fw.y);
@@ -1685,7 +1446,7 @@ void main()
                 gAlpha = 1.0;
             }
         }
-    } else if (m == 34) {          // wrought-iron balcony railing (see-through)
+    } else if (m == 34) {
         vec2 fw = max(fwidth(vUV), vec2(1e-4));
         float y = vUV.y - floor(vUV.y);                   // 0 .. 1 over the railing
         float bars = fpulse(0.0, 0.18, vUV.x / 0.11, fw.x / 0.11);
@@ -1697,7 +1458,7 @@ void main()
         gAlpha = clamp(bars + rails + scroll, 0.0, 1.0);
         gAlpha = mix(gAlpha, 0.55, smoothstep(0.3, 0.8, max(fw.x, fw.y) * 8.0));
         s = Surface(toLinear(vec3(0.06, 0.06, 0.065)), 0.3, 40.0, vec3(0), 0.0);
-    } else if (m == 35) {          // herringbone parquet (point de Hongrie)
+    } else if (m == 35) {
         vec2 p = vUV;
         vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071;     // 45 degrees
         float col = floor(q.x / 0.42);
@@ -1709,18 +1470,261 @@ void main()
         vec3 oak = mix(vec3(0.50, 0.33, 0.18), vec3(0.62, 0.43, 0.25), hash(vec2(col, plank)));
         oak *= 0.9 + 0.15 * noise(vec2(along * 8.0, q.x * 40.0));
         s = Surface(toLinear(mix(oak, oak * 0.55, joint * 0.7)), 0.35, 60.0, vec3(0), 0.0);
-    } else if (m == 36) {          // painted plaster
+    } else if (m == 36) {
         vec3 c = vec3(0.90, 0.87, 0.80) * (0.96 + 0.05 * noise(vWorld.xz * 2.0 + vWorld.y));
         s = Surface(toLinear(c), 0.02, 8.0, vec3(0), 0.0);
-    } else if (m == 30) {          // clothes
-        s = Surface(toLinear(uCarColor), 0.0, 8.0, vec3(0), 0.2);
-    } else if (m == 31) {          // skin
-        s = Surface(toLinear(uExtraColor), 0.1, 12.0, vec3(0), 0.3);
-    } else if (m == 32) {          // trousers
-        s = Surface(toLinear(uExtraColor2), 0.0, 8.0, vec3(0), 0.1);
-    } else if (m == 27) {          // lantern glass
+    } else if (m == 27) {
         vec3 glow = toLinear(vec3(1.0, 0.78, 0.48));
         s = Surface(toLinear(vec3(0.45, 0.45, 0.42)), 0.6, 60.0, glow * (0.05 + 4.0 * uNight), 0.0);
+#ifndef CITY     // (and the tiles of the city with theirs)
+    } else if (m == 37) {
+        vec3 fir = vec3(0.07, 0.20, 0.10) * (0.7 + 0.5 * noise(vWorld.xz * 3.0 + vWorld.y * 2.0));
+        s = Surface(toLinear(fir), 0.05, 10.0, vec3(0), 0.4);
+        vec3 q = floor(vWorld / 0.6);
+        float h = hash(vec2(dot(q, vec3(1.0, 31.0, 97.0)) * 0.013, 9.1));
+        vec3 f = fract(vWorld / 0.6) - 0.5;
+        float dotMask = step(length(f), 0.24);
+        if (h > 0.6 && dotMask > 0.0) {
+            float k = fract(h * 13.0);
+            vec3 c = k < 0.4 ? vec3(1.0, 0.82, 0.45) : k < 0.6 ? vec3(1.0, 0.15, 0.1)
+                   : k < 0.8 ? vec3(0.95, 0.75, 0.2) : vec3(0.3, 0.5, 1.0);
+            float tw = 0.55 + 0.45 * sin(uTime * 2.3 + h * 80.0);
+            s.albedo = toLinear(c) * 0.6;          // baubles
+            s.spec = 0.8;
+            s.gloss = 60.0;
+            s.emissive = toLinear(c) * 3.5 * tw * uNight;
+        }
+    } else if (m == 39) {
+        float n = noise(vWorld.xy * 40.0 + vWorld.zy * 37.0);
+        s = Surface(toLinear(vec3(0.93, 0.92, 0.9) * (0.85 + 0.15 * n)), 0.0, 6.0, vec3(0), 0.5);
+    } else if (m == 40) {
+        float rib = 0.85 + 0.15 * abs(sin(atan(vWorld.x - floor(vWorld.x * 2.0) * 0.5,
+                                                vWorld.z - floor(vWorld.z * 2.0) * 0.5) * 4.0));
+        vec3 c = vec3(0.92, 0.42, 0.06) * rib * (0.85 + 0.2 * noise(vWorld.xz * 9.0 + vWorld.y * 5.0));
+        s = Surface(toLinear(c), 0.25, 24.0, vec3(0), 0.2);
+    } else if (m == 41) {
+        float flicker = 0.75 + 0.15 * sin(uTime * 13.0 + vWorld.x * 7.0)
+                      + 0.1 * sin(uTime * 23.0 + vWorld.z * 5.0);
+        s = Surface(toLinear(vec3(0.12, 0.05, 0.01)), 0.0, 8.0,
+                    toLinear(vec3(1.0, 0.6, 0.15)) * 4.0 * flicker * uNight, 0.0);
+    } else if (m == 42) {
+        s = Surface(toLinear(vec3(0.88, 0.92, 0.98)), 0.1, 12.0,
+                    toLinear(vec3(0.6, 0.7, 0.85)) * 1.1 * uNight, 0.5);
+        gAlpha = 0.65;
+    } else if (m == 43) {
+        vec3 c = vec3(0.85, 0.72, 0.5) * (0.75 + 0.35 * noise(vWorld.xz * 0.2 + vWorld.y * 0.15));
+        s = Surface(toLinear(c), 0.0, 8.0, toLinear(vec3(1.0, 0.85, 0.6)) * 0.6 * uNight, 0.4);
+    } else if (m == 44) {
+        int id = int(vSeed + 0.5);
+        vec2 uv = clamp(vUV, 0.0, 1.0);
+        vec3 c = id == 0 ? monaLisa(uv) : id == 1 ? liberty(uv) : id == 2 ? medusa(uv)
+               : id == 3 ? coronation(uv) : stillLife(uv);
+        s = Surface(toLinear(c), 0.15, 30.0, vec3(0), 0.0);
+    } else if (m == 45) {
+        float n = noise(vWorld.xy * 6.0 + vWorld.zy * 5.0);
+        s = Surface(toLinear(vec3(0.9, 0.88, 0.83) * (0.92 + 0.08 * n)), 0.25, 40.0, vec3(0), 0.35);
+    } else if (m == 46) {
+        vec2 q = vec2(vWorld.x + vWorld.z, vWorld.y) * 2.5;
+        float pat = 0.5 + 0.5 * sin(q.x * 3.0) * sin(q.y * 3.0);
+        s = Surface(toLinear(vec3(0.42, 0.08, 0.09) * (0.85 + 0.2 * pat)), 0.05, 10.0, vec3(0), 0.2);
+    } else if (m == 47) {
+        s = Surface(vec3(0.0), 0.0, 1.0, toLinear(vec3(1.0, 0.97, 0.9)) * (0.5 + 1.6 * (1.0 - uNight)), 0.0);
+    } else if (m == 49) {
+        s = Surface(toLinear(vec3(0.1, 0.7, 0.3)), 0.0, 8.0, toLinear(vec3(0.15, 1.0, 0.45)) * 2.0, 0.0);
+    } else if (m == 51) {
+        s = Surface(toLinear(seeded(clamp(vUV, 0.0, 1.0), vSeed)), 0.1, 24.0, vec3(0), 0.0);
+    } else if (m == 92) {
+        s = Surface(toLinear(drawing(clamp(vUV, 0.0, 1.0), vSeed)), 0.05, 12.0, vec3(0), 0.0);
+    } else if (m == 94) {
+        s = Surface(toLinear(nympheas(vUV, vSeed)), 0.05, 10.0, vec3(0), 0.0);
+    } else if (m == 95) {
+        s = Surface(toLinear(manner(clamp(vUV, 0.0, 1.0), floor(vSeed / 8.0), mod(vSeed, 8.0))), 0.08, 18.0, vec3(0), 0.0);
+    } else if (m == 52) {
+        float n = noise(vWorld.xz * 1.7) * 0.6 + noise(vWorld.xz * 9.0) * 0.4;
+        s = Surface(toLinear(vec3(0.58, 0.58, 0.56) * (0.9 + 0.12 * n)), 0.5, 60.0, vec3(0), 0.0);
+    } else if (m == 53) {
+        s = Surface(toLinear(vec3(0.94, 0.94, 0.93)), 0.0, 8.0, vec3(0), 0.0);
+    } else if (m == 54) {
+        s = Surface(toLinear(uCarColor), 0.6, 70.0, vec3(0), 0.0);
+    } else if (m == 55) {
+        vec4 p = poster(clamp(vUV, 0.0, 1.0), vSeed);
+        gAlpha = p.a;
+        s = Surface(toLinear(p.rgb), 0.05, 12.0, vec3(0), 0.0);
+    } else if (m == 56) {
+        s = Surface(toLinear(vec3(0.10, 0.21, 0.15)), 0.35, 30.0, vec3(0), 0.0);
+    } else if (m == 57) {
+        vec4 g = graffiti(clamp(vUV, 0.0, 1.0), vSeed);
+        gAlpha = g.a;
+        s = Surface(toLinear(g.rgb), 0.2, 20.0, vec3(0), 0.0);
+    } else if (m == 58) {
+        s = Surface(toLinear(newspaper(fract(vUV))), 0.0, 8.0, vec3(0), 0.3);
+    } else if (m == 59) {
+        float spray = 0.75 + 0.25 * noise(vWorld.xz * 23.0) * noise(vWorld.xz * 7.0 + 3.0);
+        gAlpha = min(1.0, uExtraColor.x * spray);
+        s = Surface(toLinear(vec3(0.10, 0.32, 1.0)), 0.0, 8.0,
+                    toLinear(vec3(0.03, 0.09, 0.3)) * (1.0 + 2.0 * uNight), 0.0);   // (seen at night too)
+    } else if (m == 60) {
+        float board = fract(vWorld.y * 5.0);
+        float n = noise(vec2(vWorld.x + vWorld.z, vWorld.y * 5.0) * vec2(3.0, 1.0));
+        vec3 wood = vec3(0.50, 0.32, 0.17) * (0.8 + 0.3 * n) * (0.75 + 0.25 * smoothstep(0.0, 0.08, board));
+        s = Surface(toLinear(wood), 0.05, 10.0, vec3(0), 0.1);
+    } else if (m == 61) {
+        s = Surface(toLinear(vec3(0.95, 0.75, 0.45)), 0.0, 8.0,
+                    toLinear(vec3(1.0, 0.72, 0.38)) * (0.35 + 1.6 * uNight), 0.0);
+    } else if (m == 62) {
+        float scratch = noise(vWorld.xz * vec2(30.0, 3.0)) * noise(vWorld.zx * vec2(25.0, 4.0));
+        s = Surface(toLinear(vec3(0.82, 0.9, 0.97) * (0.9 + 0.15 * scratch)), 0.9, 140.0, vec3(0), 0.0);
+    } else if (m == 63 || m == 93) {
+        // moving light, by pattern (seed) and time; 93: a video on a
+        // screen, opaque, lit, with fine lines
+        vec4 l = lightShow(clamp(vUV, 0.0, 1.0), vSeed, uTime);
+        if (m == 93) {
+            vec3 v = l.rgb * (0.85 + 0.15 * step(0.5, fract(vUV.y * 240.0)));
+            s = Surface(vec3(0.02), 0.3, 40.0, toLinear(v) * 1.8 + vec3(0.004), 0.0);
+        } else {
+            gAlpha = l.a;
+            s = Surface(vec3(0.0), 0.0, 8.0, toLinear(l.rgb) * (0.8 + 4.5 * uNight), 0.0);
+        }
+    } else if (m == 65) {
+        vec3 c1 = posterColour(floor(vSeed));
+        float st = step(0.5, fract(vUV.x * 6.0));
+        s = Surface(toLinear(mix(c1, vec3(0.95, 0.94, 0.9), st)), 0.05, 10.0, vec3(0), 0.3);
+    } else if (m == 66) {
+        float col = floor(vUV.x * 40.0);
+        float hgt = 0.65 + 0.35 * hash(vec2(col, vSeed));
+        vec3 c = posterColour(floor(hash(vec2(col, vSeed + 1.0)) * 8.0)) * (0.55 + 0.35 * hash(vec2(col, 3.0)));
+        float gap = step(0.08, fract(vUV.x * 40.0));
+        s = Surface(toLinear(mix(vec3(0.12, 0.1, 0.08), c, gap * step(vUV.y, hgt))), 0.05, 10.0, vec3(0), 0.0);
+    } else if (m == 67) {
+        vec2 q = vUV * 2.0 - 1.0;
+        float r = length(q);
+        gAlpha = 1.0 - smoothstep(0.96, 1.0, r);
+        float ring = smoothstep(0.86, 0.9, r) * (1.0 - smoothstep(0.94, 0.97, r));
+        float grid = step(0.7, fract(q.x * 6.0)) + step(0.7, fract(q.y * 6.0));
+        float letters = step(0.72, r) * step(r, 0.84) * step(0.5, fract(atan(q.y, q.x) * 6.0));
+        vec3 c = vec3(0.13, 0.13, 0.14) * (0.8 + 0.3 * clamp(grid * step(r, 0.68), 0.0, 1.0) + 0.4 * ring + 0.25 * letters);
+        s = Surface(toLinear(c * (0.85 + 0.2 * noise(vWorld.xz * 9.0))), 0.35, 30.0, vec3(0), 0.0);
+    } else if (m == 68) {
+        float bar = step(0.55, fract(vUV.x * 9.0));
+        vec3 c = mix(vec3(0.015), vec3(0.16, 0.16, 0.17), bar);
+        s = Surface(toLinear(c), 0.3, 30.0, vec3(0), 0.0);
+    } else if (m == 69) {
+        vec2 fd = vec2(cos(vSeed), sin(vSeed));
+        float along = dot(vWorld.xz, fd), across = dot(vWorld.xz, vec2(-fd.y, fd.x));
+        float flow = noise(vec2(along * 3.0 - uTime * 1.6, across * 12.0))
+                   * noise(vec2(along * 7.0 - uTime * 2.3, across * 25.0 + 2.0));
+        float edge = smoothstep(0.0, 0.25, vUV.y) * smoothstep(1.0, 0.6, vUV.y);
+        gAlpha = 0.45 * edge + 0.35 * flow * edge;
+        s = Surface(toLinear(vec3(0.32, 0.37, 0.42) + 0.25 * flow), 1.0, 160.0, vec3(0), 0.0);
+    } else if (m == 70) {
+        s = Surface(vec3(0.004), 0.0, 8.0, vec3(0), 0.0);
+    } else if (m == 71) {
+        s = Surface(toLinear(vec3(0.85, 0.04, 0.05)), 0.9, 90.0, toLinear(vec3(0.05, 0.0, 0.0)), 0.2);
+    } else if (m == 72) {
+        float on = step(0.08, fract(uTime * 0.21 + vSeed)) * step(0.5, fract(uTime * 0.05 + vSeed * 0.37));
+        s = Surface(vec3(0.0), 0.0, 8.0, toLinear(vec3(1.0, 0.92, 0.55)) * 1.6 * on, 0.0);
+    } else if (m == 73) {
+        vec3 c = seeded(clamp(vUV, 0.0, 1.0), vSeed);
+        c *= 0.88 + 0.14 * noise(vWorld.xy * 3.0 + vWorld.zy * 2.0);
+        s = Surface(toLinear(c), 0.05, 10.0, vec3(0), 0.0);
+    } else if (m == 74) {
+        vec2 uv = clamp(vUV, 0.0, 1.0);
+        float frame = step(uv.x, 0.03) + step(0.97, uv.x) + step(uv.y, 0.1) + step(0.9, uv.y);
+        float x = uv.x * 13.0;
+        float letter = step(0.28, uv.y) * step(uv.y, 0.72) * step(0.08, uv.x) * step(uv.x, 0.92)
+                     * step(0.18, fract(x)) * step(fract(x), 0.82)
+                     * (0.6 + 0.4 * step(0.5, fract(x * 2.0 + uv.y * 3.0)));
+        vec3 c = mix(vec3(0.08, 0.2, 0.14), vec3(0.95, 0.88, 0.68), clamp(letter + frame * 0.6, 0.0, 1.0));
+        s = Surface(toLinear(c), 0.15, 20.0, toLinear(c) * 0.25 * uNight, 0.0);
+    } else if (m == 75) {
+        vec2 q = clamp(vUV, 0.0, 1.0) * 2.0 - 1.0;
+        float disc = step(length(q), 0.95);
+        gAlpha = disc;
+        float m1 = step(abs(q.x), 0.55) * step(abs(q.y), 0.55);
+        float stems = step(0.38, abs(q.x)) + step(abs(abs(q.x) - (0.55 - (q.y + 0.55) * 0.25)), 0.12) * step(0.0, q.y);
+        float mm = m1 * clamp(stems, 0.0, 1.0);
+        vec3 c = mix(vec3(0.98, 0.78, 0.1), vec3(0.08, 0.08, 0.08), mm);
+        s = Surface(toLinear(c), 0.3, 30.0, toLinear(c) * 0.4 * uNight, 0.0);
+    } else if (m == 76) {
+        s = Surface(toLinear(vec3(0.95, 0.45, 0.12)), 0.6, 60.0,
+                    toLinear(vec3(1.0, 0.55, 0.15)) * (0.15 + 2.5 * uNight), 0.0);
+    } else if (m == 77) {
+        vec2 g = vec2((vWorld.x + vWorld.z) * 6.0, vWorld.y * 9.0);
+        vec2 id = floor(g), f = fract(g) - 0.5;
+        float knob = smoothstep(0.42, 0.2, length(f * vec2(1.0, 1.4)));
+        vec2 sg = vec2((vWorld.x + vWorld.z) * 1.4, vWorld.y * 2.2);
+        vec2 sid = floor(sg), sf = fract(sg) - 0.5;
+        float row = step(0.5, fract(sid.y * 0.5));
+        float skull = row * step(0.55, hash(sid)) * smoothstep(0.38, 0.3, length(sf * vec2(1.0, 1.2)));
+        float eyes = skull * smoothstep(0.1, 0.06, min(length(sf - vec2(-0.12, 0.05)), length(sf - vec2(0.12, 0.05))));
+        vec3 c = vec3(0.62, 0.55, 0.42) * (0.55 + 0.45 * knob) * (0.85 + 0.2 * hash(id));
+        c = mix(c, vec3(0.72, 0.66, 0.52), skull);
+        c = mix(c, vec3(0.05, 0.04, 0.03), eyes);
+        s = Surface(toLinear(c), 0.05, 10.0, vec3(0), 0.0);
+    } else if (m == 78) {
+        s = Surface(toLinear(vec3(0.85, 0.65, 0.25)), 0.9, 80.0, vec3(0), 0.0);
+    } else if (m == 79) {
+        float flicker = 0.75 + 0.15 * sin(uTime * 13.0 + vWorld.x * 7.0) + 0.1 * sin(uTime * 23.0 + vWorld.z * 5.0);
+        s = Surface(vec3(1.0, 0.8, 0.4), 0.0, 8.0, vec3(1.6, 1.0, 0.45) * flicker, 0.0);
+    } else if (m == 81) {
+        float tape = smoothstep(0.03, 0.0, abs(fract(vWorld.x * 2.1 + vWorld.z * 2.1) - 0.5) - 0.06);
+        s = Surface(toLinear(mix(vec3(0.66, 0.5, 0.32), vec3(0.78, 0.66, 0.46), tape)), 0.05, 6.0, vec3(0), 0.0);
+    } else if (m == 82) {
+        s = Surface(toLinear(vec3(0.08, 0.2, 0.55)), 0.5, 40.0, vec3(0), 0.0);
+    } else if (m == 84) {
+        float n = fbm(vWorld.xz * 2.5 + vWorld.y);
+        s = Surface(toLinear(mix(vec3(0.30, 0.22, 0.14), vec3(0.46, 0.35, 0.24), n)), 0.02, 4.0, vec3(0), 0.0);
+    } else if (m == 85) {
+        float band = step(0.5, fract(vWorld.y * 3.3)) * step(fract(vWorld.y * 3.3), 0.75);
+        s = Surface(toLinear(mix(vec3(0.95, 0.38, 0.05), vec3(0.95), band)), 0.3, 20.0,
+                    vec3(0.25, 0.08, 0.0) * uNight, 0.0);
+    } else if (m == 86) {
+        s = Surface(toLinear(vec3(0.75, 0.06, 0.05)), 0.3, 24.0, vec3(0), 0.0);
+    } else if (m == 88) {
+        vec2 q = vec2(vWorld.x + (abs(N.x) > 0.5 ? vWorld.z : 0.0), vWorld.y + (abs(N.y) > 0.5 ? vWorld.z : 0.0));
+        vec2 g = vec2(q.x / 0.3, q.y / 0.15);
+        g.x += 0.5 * mod(floor(g.y), 2.0);
+        vec2 fw = fwidth(g);
+        vec2 f = fract(g);
+        float e = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+        float detail = 1.0 - smoothstep(0.15, 0.45, max(fw.x, fw.y));   // fade out far off, no flicker
+        float grout = (1.0 - smoothstep(0.0, 0.05 + fw.x, e)) * detail;
+        float bevel = mix(1.0, smoothstep(0.0, 0.25, e), detail);
+        vec3 c = mix(vec3(0.93, 0.92, 0.88) * (0.85 + 0.15 * bevel), vec3(0.62, 0.6, 0.55), grout);
+        s = Surface(toLinear(c), 0.6, 70.0, vec3(0), 0.0);
+    } else if (m == 90) {
+        float n = fbm(vWorld.xz * 2.0 + vWorld.y * 1.5);
+        vec3 c = mix(vec3(0.52, 0.5, 0.45), vec3(0.66, 0.63, 0.56), n);
+        c = mix(c * vec3(0.7, 0.75, 0.68), c, smoothstep(uMistY + 1.0, uMistY + 4.0, vWorld.y));
+        s = Surface(toLinear(c), 0.05, 10.0, vec3(0), 0.0);
+    } else if (m == 89) {
+        float cut = smoothstep(0.35, 0.5, abs(fract(vWorld.y * 9.0 + vWorld.x * 3.0) - 0.5));
+        s = Surface(toLinear(mix(vec3(0.78, 0.52, 0.22), vec3(0.93, 0.8, 0.55), cut)), 0.15, 12.0, vec3(0), 0.0);
+    } else if (m == 87) {
+        s = Surface(toLinear(vec3(0.45, 0.78, 0.62)), 0.45, 36.0, vec3(0), 0.0);
+    } else if (m == 80) {
+        s = Surface(toLinear(vec3(0.9, 0.9, 0.88)), 0.5, 40.0, vec3(0), 0.0);
+    } else if (m == 50) {
+        s = Surface(toLinear(uExtraColor), 0.3, 16.0, toLinear(uExtraColor) * (1.2 + 3.0 * uNight), 0.0);
+    } else if (m == 38) {
+        s = Surface(toLinear(vec3(1.0, 0.85, 0.35)), 0.8, 40.0,
+                    toLinear(vec3(1.0, 0.85, 0.4)) * (0.6 + 4.0 * uNight), 0.0);
+    } else if (m == 15) {
+        s = Surface(toLinear(uCarColor), 0.8, 90.0, vec3(0), 0.0);
+    } else if (m == 17) {
+        s = Surface(toLinear(vec3(0.04)), 0.0, 8.0, vec3(0), 0.0);
+    } else if (m == 18) {
+        s = Surface(vec3(0.9), 0.0, 8.0, vec3(1.2, 1.15, 1.0) * (1.0 + 3.0 * uNight), 0.0);
+    } else if (m == 19) {
+        s = Surface(toLinear(vec3(0.5, 0.02, 0.02)), 0.3, 32.0, vec3(0.6, 0.0, 0.0) * (1.0 + 2.0 * uNight), 0.0);
+    } else if (m == 30) {
+        s = Surface(toLinear(uCarColor), 0.0, 8.0, vec3(0), 0.2);
+    } else if (m == 31) {
+        s = Surface(toLinear(uExtraColor), 0.1, 12.0, vec3(0), 0.3);
+    } else if (m == 32) {
+        s = Surface(toLinear(uExtraColor2), 0.0, 8.0, vec3(0), 0.1);
+#endif
+#endif
     } else {
         s = ground(m, vWorld.xz, vSeed);
         // fallen leaves on the pavements, squares and lawns

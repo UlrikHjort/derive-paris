@@ -20,6 +20,7 @@ with Interfaces.C;
 with System;
 
 with Cairo;
+with Cairo.Region;
 with Cairo.Image_Surface;
 with Cairo.Png;
 with Cairo.Surface;
@@ -84,6 +85,7 @@ with Moulin;
 with Rooms;
 with Postcards;
 with Closures;
+with Uniform_Mirror;
 with Stunts;
 with Rounds;
 with Trials;
@@ -444,6 +446,10 @@ package body Game is
 
    --  GL objects
    World_Prog, Sky_Prog, Shadow_Prog : GLuint := 0;
+   --  Lean versions of World_Prog, for the ground and the city's tiles:
+   --  the full shader, with all its materials, is many times slower
+   Ground_Prog, City_Prog : GLuint := 0;
+   Ground_Mirror, City_Mirror : Uniform_Mirror.Mirror;
    Empty_VAO     : aliased GLuint := 0;
    MSAA_FBO      : aliased GLuint := 0;
    MSAA_Color    : aliased GLuint := 0;
@@ -592,7 +598,7 @@ package body Game is
    Profiling : Boolean := False;      --  GPU timer queries (PARIS_PROFILE=1)
    Profiling_Cpu : Boolean := False;  --  CPU times only, no stalls (PARIS_PROFILE=cpu)
    Dt_Hist   : array (0 .. 10) of Natural := (others => 0);   --  4 ms buckets
-   type Cpu_Part is (C_Physics, C_Traffic, C_Lights, C_World, C_Tick, C_Render);
+   type Cpu_Part is (C_Physics, C_Traffic, C_Lights, C_World, C_Tick, C_Render, C_Hud, C_Mirror);
    Cpu_Total : array (Cpu_Part) of Duration := (others => 0.0);
 
    function Clock_Now return Ada.Real_Time.Time renames Ada.Real_Time.Clock;
@@ -1087,32 +1093,92 @@ package body Game is
    Hud_Surface : Cairo.Cairo_Surface := Cairo.Null_Surface;
    Surf_W, Surf_H : Integer := 0;
    --  what changed in the panels' window since the picture was last made
-   --  (GTK tells: the damage event), redrawn and uploaded alone
-   Dirty : Boolean := True;
-   Dirty_X0, Dirty_Y0, Dirty_X1, Dirty_Y1 : Integer := 0;
+   --  (GTK tells: the damage event), redrawn and uploaded alone: a few
+   --  rectangles, for the panels in the corners change every frame, and
+   --  one rectangle round them all would be the whole screen
+   type Dirty_Rect is record
+      X0, Y0, X1, Y1 : Integer := 0;
+   end record;
+   Max_Dirty : constant := 8;
+   Dirties   : array (1 .. Max_Dirty) of Dirty_Rect;
+   N_Dirty   : Natural := 0;
+
+   function Union (A, B : Dirty_Rect) return Dirty_Rect is
+     ((Integer'Min (A.X0, B.X0), Integer'Min (A.Y0, B.Y0),
+       Integer'Max (A.X1, B.X1), Integer'Max (A.Y1, B.Y1)));
+
+   function Rect_Area (R : Dirty_Rect) return Long_Integer is
+     (Long_Integer (Integer'Max (0, R.X1 - R.X0)) * Long_Integer (Integer'Max (0, R.Y1 - R.Y0)));
+
+   procedure Add_Dirty (R : Dirty_Rect) is
+      Best      : Natural := 0;
+      Best_Cost : Long_Integer := Long_Integer'Last;
+   begin
+      --  join it to the one it grows least (at once if that costs
+      --  nothing much), else keep it apart while there is room
+      for I in 1 .. N_Dirty loop
+         declare
+            Cost : constant Long_Integer :=
+              Rect_Area (Union (Dirties (I), R)) - Rect_Area (Dirties (I)) - Rect_Area (R);
+         begin
+            if Cost < Best_Cost then
+               Best := I;
+               Best_Cost := Cost;
+            end if;
+         end;
+      end loop;
+      if Best > 0 and then (Best_Cost <= 4096 or else N_Dirty = Max_Dirty) then
+         Dirties (Best) := Union (Dirties (Best), R);
+         --  (it may now overlap another: join those too)
+         declare
+            I : Positive := 1;
+         begin
+            while I <= N_Dirty loop
+               if I /= Best
+                 and then Dirties (I).X0 < Dirties (Best).X1 and then Dirties (Best).X0 < Dirties (I).X1
+                 and then Dirties (I).Y0 < Dirties (Best).Y1 and then Dirties (Best).Y0 < Dirties (I).Y1
+               then
+                  Dirties (Best) := Union (Dirties (Best), Dirties (I));
+                  Dirties (I) := Dirties (N_Dirty);
+                  if Best = N_Dirty then
+                     Best := I;
+                  end if;
+                  N_Dirty := N_Dirty - 1;
+                  I := 1;
+               else
+                  I := I + 1;
+               end if;
+            end loop;
+         end;
+      else
+         N_Dirty := N_Dirty + 1;
+         Dirties (N_Dirty) := R;
+      end if;
+   end Add_Dirty;
 
    function Hud_Damaged
      (Self  : access Gtk.Widget.Gtk_Widget_Record'Class;
       Event : Gdk.Event.Gdk_Event_Expose) return Boolean
    is
       pragma Unreferenced (Self);
+      use type Cairo.Region.Cairo_Region;
       A : constant Gdk.Rectangle.Gdk_Rectangle := Event.Area;
-      X0 : constant Integer := Integer (A.X);
-      Y0 : constant Integer := Integer (A.Y);
-      X1 : constant Integer := Integer (A.X) + Integer (A.Width);
-      Y1 : constant Integer := Integer (A.Y) + Integer (A.Height);
    begin
-      if not Dirty then
-         Dirty := True;
-         Dirty_X0 := X0;
-         Dirty_Y0 := Y0;
-         Dirty_X1 := X1;
-         Dirty_Y1 := Y1;
+      --  (the region's own rectangles: Area is the box round all of them,
+      --  the whole screen when panels in two corners changed)
+      if Event.Region /= Cairo.Region.Null_Region then
+         for I in 0 .. Integer (Cairo.Region.Num_Rectangles (Event.Region)) - 1 loop
+            declare
+               R : Cairo.Region.Cairo_Rectangle_Int;
+            begin
+               Cairo.Region.Get_Rectangle (Event.Region, Glib.Gint (I), R);
+               Add_Dirty ((Integer (R.X), Integer (R.Y),
+                           Integer (R.X) + Integer (R.Width), Integer (R.Y) + Integer (R.Height)));
+            end;
+         end loop;
       else
-         Dirty_X0 := Integer'Min (Dirty_X0, X0);
-         Dirty_Y0 := Integer'Min (Dirty_Y0, Y0);
-         Dirty_X1 := Integer'Max (Dirty_X1, X1);
-         Dirty_Y1 := Integer'Max (Dirty_Y1, Y1);
+         Add_Dirty ((Integer (A.X), Integer (A.Y),
+                     Integer (A.X) + Integer (A.Width), Integer (A.Y) + Integer (A.Height)));
       end if;
       return False;
    end Hud_Damaged;
@@ -1136,62 +1202,58 @@ package body Game is
            (Cairo.Image_Surface.Cairo_Format_ARGB32, Glib.Gint (W), Glib.Gint (H));
          Surf_W := W;
          Surf_H := H;
-         Dirty := True;
-         Dirty_X0 := 0;
-         Dirty_Y0 := 0;
-         Dirty_X1 := W;
-         Dirty_Y1 := H;
+         N_Dirty := 1;
+         Dirties (1) := (0, 0, W, H);
       end if;
       --  lay out what changed (a label with a new text) before it is drawn
       Hud_Win.Check_Resize;
-      if not Dirty then
-         Hud_Layer.Draw (Cairo.Image_Surface.Get_Data_Generic (Hud_Surface), W, H,
-                         Natural (Cairo.Image_Surface.Get_Stride (Hud_Surface)), 0, 0, 0, 0);
-         return;
-      end if;
-      declare
-         X0 : constant Integer := Integer'Max (0, Dirty_X0);
-         Y0 : constant Integer := Integer'Max (0, Dirty_Y0);
-         X1 : constant Integer := Integer'Min (W, Dirty_X1);
-         Y1 : constant Integer := Integer'Min (H, Dirty_Y1);
-      begin
-         Dirty := False;
-         Cr := Create (Hud_Surface);
-         Rectangle (Cr, Glib.Gdouble (X0), Glib.Gdouble (Y0), Glib.Gdouble (X1 - X0), Glib.Gdouble (Y1 - Y0));
-         Clip (Cr);
-         Set_Operator (Cr, Cairo_Operator_Clear);
-         Paint (Cr);
-         Set_Operator (Cr, Cairo_Operator_Over);
-         Children := Hud_Over.Get_Children;
-         Item := Children;
-         while Item /= Null_List loop
-            declare
-               Child : constant Gtk.Widget.Gtk_Widget := Get_Data (Item);
-               X, Y  : Glib.Gint;
-               Ok    : Boolean;
-            begin
-               if Gtk.Widget."/=" (Child, Gtk.Widget.Gtk_Widget (Hud_Base)) and then Child.Get_Mapped then
-                  Child.Translate_Coordinates (Hud_Over, 0, 0, X, Y, Ok);
-                  --  only those in the changed part
-                  if Integer (X) < X1 and then Integer (Y) < Y1
-                    and then Integer (X) + Integer (Child.Get_Allocated_Width) > X0
-                    and then Integer (Y) + Integer (Child.Get_Allocated_Height) > Y0
-                  then
-                     Save (Cr);
-                     Translate (Cr, Glib.Gdouble (X), Glib.Gdouble (Y));
-                     Child.Draw (Cr);
-                     Restore (Cr);
+      for D in 1 .. N_Dirty loop
+         declare
+            X0 : constant Integer := Integer'Max (0, Dirties (D).X0);
+            Y0 : constant Integer := Integer'Max (0, Dirties (D).Y0);
+            X1 : constant Integer := Integer'Min (W, Dirties (D).X1);
+            Y1 : constant Integer := Integer'Min (H, Dirties (D).Y1);
+         begin
+            Cr := Create (Hud_Surface);
+            Rectangle (Cr, Glib.Gdouble (X0), Glib.Gdouble (Y0), Glib.Gdouble (X1 - X0), Glib.Gdouble (Y1 - Y0));
+            Clip (Cr);
+            Set_Operator (Cr, Cairo_Operator_Clear);
+            Paint (Cr);
+            Set_Operator (Cr, Cairo_Operator_Over);
+            Children := Hud_Over.Get_Children;
+            Item := Children;
+            while Item /= Null_List loop
+               declare
+                  Child : constant Gtk.Widget.Gtk_Widget := Get_Data (Item);
+                  X, Y  : Glib.Gint;
+                  Ok    : Boolean;
+               begin
+                  if Gtk.Widget."/=" (Child, Gtk.Widget.Gtk_Widget (Hud_Base)) and then Child.Get_Mapped then
+                     Child.Translate_Coordinates (Hud_Over, 0, 0, X, Y, Ok);
+                     --  only those in the changed part
+                     if Integer (X) < X1 and then Integer (Y) < Y1
+                       and then Integer (X) + Integer (Child.Get_Allocated_Width) > X0
+                       and then Integer (Y) + Integer (Child.Get_Allocated_Height) > Y0
+                     then
+                        Save (Cr);
+                        Translate (Cr, Glib.Gdouble (X), Glib.Gdouble (Y));
+                        Child.Draw (Cr);
+                        Restore (Cr);
+                     end if;
                   end if;
-               end if;
-            end;
-            Item := Next (Item);
-         end loop;
-         Free (Children);
-         Destroy (Cr);
-         Cairo.Surface.Flush (Hud_Surface);
-         Hud_Layer.Draw (Cairo.Image_Surface.Get_Data_Generic (Hud_Surface), W, H,
-                         Natural (Cairo.Image_Surface.Get_Stride (Hud_Surface)), X0, Y0, X1, Y1);
-      end;
+               end;
+               Item := Next (Item);
+            end loop;
+            Free (Children);
+            Destroy (Cr);
+            Cairo.Surface.Flush (Hud_Surface);
+            Hud_Layer.Upload (Cairo.Image_Surface.Get_Data_Generic (Hud_Surface), W, H,
+                              Natural (Cairo.Image_Surface.Get_Stride (Hud_Surface)), X0, Y0, X1, Y1);
+         end;
+      end loop;
+      N_Dirty := 0;
+      Hud_Layer.Draw (Cairo.Image_Surface.Get_Data_Generic (Hud_Surface), W, H,
+                      Natural (Cairo.Image_Surface.Get_Stride (Hud_Surface)), 0, 0, 0, 0);
    end Draw_Hud;
 
    --  For testing: a label as a picture

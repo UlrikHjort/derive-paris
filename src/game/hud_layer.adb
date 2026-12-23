@@ -26,8 +26,8 @@ package body Hud_Layer is
       glGenVertexArrays (1, VAO'Address);
    end Create;
 
-   procedure Draw (Data : System.Address; Width, Height, Stride : Natural;
-                   X0, Y0, X1, Y1 : Natural) is
+   procedure Upload (Data : System.Address; Width, Height, Stride : Natural;
+                     X0, Y0, X1, Y1 : Natural) is
       use type GLuint;
    begin
       if Program = 0 or else Width = 0 or else Height = 0 then
@@ -50,6 +50,18 @@ package body Hud_Layer is
          glPixelStorei (GL_UNPACK_SKIP_ROWS, 0);
       end if;
       glPixelStorei (GL_UNPACK_ROW_LENGTH, 0);
+   end Upload;
+
+   procedure Draw (Data : System.Address; Width, Height, Stride : Natural;
+                   X0, Y0, X1, Y1 : Natural) is
+      use type GLuint;
+   begin
+      if Program = 0 or else Width = 0 or else Height = 0 then
+         return;
+      end if;
+      Upload (Data, Width, Height, Stride, X0, Y0, X1, Y1);
+      glActiveTexture (GL_TEXTURE0);
+      glBindTexture (GL_TEXTURE_2D, Tex);
       glDisable (GL_DEPTH_TEST);
       glEnable (GL_BLEND);
       glBlendFunc (GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
