@@ -62,6 +62,8 @@ begin
           & "  Shift            run" & LF
           & "  Space            by the Petite Ceinture: down to it, up again" & LF
           & "  Space            by a café terrace: sit down at a table" & LF
+          & "  Space            by the pétanque on the Place Dauphine (afternoons): join in;" & LF
+          & "                   your turn: aim by looking, hold Space for the swing" & LF
           & "  Esc              free the mouse (click to look again)" & LF
           & "  Q                back into the car (from anywhere)" & LF & LF
         elsif Mode = Driving then

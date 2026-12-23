@@ -51,6 +51,7 @@ with Config;
 with Funicular;
 with Gamepad;
 with Garden_Chairs;
+with Petanque;
 with Trains;
 with Ceinture;
 with Ceinture_Stations;
@@ -412,6 +413,13 @@ package body Game is
    --  stopped there
    Field_Hinted : Boolean := False;
    Landed_Time  : Float := 0.0;
+   --  Pétanque on the Place Dauphine (Petanque): told once you are by the
+   --  circle; how hard you are swinging (0 .. 1, held Space), and whether
+   --  you were in the circle last tick
+   Boule_Hinted : Boolean := False;
+   Boule_Power  : Float := 0.0;
+   Boule_Rising : Boolean := True;
+   Boule_Turn   : Boolean := False;
    --  At a café terrace's table (Street_Life.Nearest_Seat)
    On_Chair     : Boolean := False;
    Chair_Time   : Float := 0.0;    --  seconds sat there

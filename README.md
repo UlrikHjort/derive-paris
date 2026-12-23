@@ -373,6 +373,21 @@ tables, facing the street as Parisians do.  The waiter comes for your order,
 and brings a coffee; while you sit over it the time goes by faster, the light
 changes and the street goes by.  **Space**, or a step, gets you up again.
 
+### Pétanque on the Place Dauphine
+
+On the gravel of the Place Dauphine, under its chestnut trees, three old
+men in caps play pétanque in the afternoon until dusk (not in the rain):
+Marcel and Jojo against Lucien.  Walk up to their circle and **Space** asks to
+join; Lucien takes you on his side, two boules each, first to 13.  You
+watch from the side while the others throw; on your turn you step into
+the circle: aim by looking, and hold **Space** for the swing (the bar fills
+and empties again, 3 to 12 m) and let go.  The boules lob, land and roll
+on, knock each other about, and now and then an old man shoots at a
+boule lying too close to the cochonnet; past the end or the sides of the
+piste a boule is out of play.  At the end of each mène the side with the
+nearest boule scores a point for each of its boules nearer than the other
+side's best.  Walk off to leave the game.
+
 ### Up in the balloon
 
 Over the Parc André-Citroën the tethered balloon goes up on its cable to

@@ -270,6 +270,100 @@ begin
       Enter_Room (Rooms.Room_Metro);   --  down into the metro
       return;
    end if;
+   --  pétanque on the Place Dauphine: Space by the circle to join the old
+   --  men; on your turn, aim by looking and hold Space for the swing; walk
+   --  off to leave the game
+   if not In_Museum and then not In_Hall_B and then not In_Room and then not On_Tower
+     and then not On_Arc and then not On_Roof and then not On_Bed and then not On_Chair
+   then
+      declare
+         Press : constant Boolean := Keys.Space and then not Space_Was;
+         procedure Say_It (Text : String; Time : Float := 5.0) is
+         begin
+            Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text);
+            Announce_Timer := Time;
+            Street_Timer := 1.0;
+         end Say_It;
+      begin
+         if Petanque.Joined then
+            Read_Keys;
+            if DX /= 0.0 or else DZ /= 0.0 then
+               Petanque.Leave;
+               Boule_Turn := False;
+               Say_It ("You leave the game - Lucien: « À la prochaine ! »", 3.0);
+            else
+               declare
+                  X, Z, Yaw : Float;
+                  Turn_Now : constant Boolean := Petanque.Your_Turn;
+               begin
+                  if Turn_Now then
+                     Petanque.Circle (X, Z, Yaw);
+                  else
+                     Petanque.Waiting_Spot (X, Z, Yaw);
+                  end if;
+                  Walk_X := X;
+                  Walk_Z := Z;
+                  if Turn_Now /= Boule_Turn then
+                     --  (into the circle, facing down the piste; or out)
+                     Walk_Yaw := Yaw;
+                     Walk_Pitch := -0.15;
+                     Boule_Power := 0.0;
+                     Boule_Rising := True;
+                     if Turn_Now then
+                        Say_It ("Your boule: aim by looking, hold Space and let go - the longer, the farther", 6.0);
+                     end if;
+                  end if;
+                  Boule_Turn := Turn_Now;
+                  if Turn_Now then
+                     if Keys.Space then
+                        --  the swing: up to full and back down again
+                        if Boule_Rising then
+                           Boule_Power := Boule_Power + 0.65 * Dt;
+                           if Boule_Power >= 1.0 then
+                              Boule_Power := 1.0;
+                              Boule_Rising := False;
+                           end if;
+                        else
+                           Boule_Power := Boule_Power - 0.65 * Dt;
+                           if Boule_Power <= 0.0 then
+                              Boule_Power := 0.0;
+                              Boule_Rising := True;
+                           end if;
+                        end if;
+                        declare
+                           Bar : String (1 .. 20) := (others => '-');
+                           M : constant String := Natural'Image (Natural (Petanque.Distance_Of (Boule_Power)));
+                        begin
+                           Bar (1 .. Natural (20.0 * Boule_Power)) := (others => '|');
+                           Say_It ("Swing  [" & Bar & "]" & M & " m", 0.5);
+                        end;
+                     elsif Space_Was and then Boule_Power > 0.0 then
+                        Petanque.Throw (Walk_Yaw, Boule_Power);
+                        Boule_Power := 0.0;
+                        Boule_Rising := True;
+                     end if;
+                  end if;
+               end;
+            end if;
+            Space_Was := Keys.Space;
+            Traffic.Set_Walker (True, Walk_X, Walk_Z);
+            return;
+         end if;
+         if Petanque.Open (Hour, Rain_Amount) and then Petanque.Near_Circle (Walk_X, Walk_Z) then
+            if Press then
+               Space_Was := Keys.Space;
+               Boule_Turn := False;
+               Petanque.Join;
+               return;
+            elsif not Boule_Hinted then
+               Boule_Hinted := True;
+               Say_It ("Old men playing pétanque under the chestnut trees (Space: ask to join)", 4.0);
+            end if;
+         elsif not Petanque.Near_Circle (Walk_X, Walk_Z, 12.0) then
+            Boule_Hinted := False;
+         end if;
+      end;
+   end if;
    --  a café terrace: Space by a chair to sit down at its table, and watch
    --  the street go by (time runs faster); a coffee is brought; Space, or
    --  a step, to get up

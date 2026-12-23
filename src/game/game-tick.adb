@@ -978,6 +978,18 @@ begin
          Funicular.Update (Dt);
          Balloon.Update (Dt);
          Match.Update (Dt, Hour, Cam_Pos);
+         Petanque.Update (Dt, Hour, Rain_Amount, Cam_Pos);
+         declare
+            Text : String (1 .. 300);
+            Last : Natural;
+         begin
+            Petanque.Message (Text, Last);
+            if Last > 0 then
+               Announce := Ada.Strings.Unbounded.To_Unbounded_String (Text (1 .. Last));
+               Announce_Timer := 6.0;
+               Street_Timer := 1.0;
+            end if;
+         end;
          declare
             N : constant String := Match.News;
          begin
